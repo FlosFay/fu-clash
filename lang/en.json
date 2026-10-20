@@ -1,0 +1,19 @@
+{
+  "FU_CLASH.Critical": "Critical",
+  "FU_CLASH.Fumble": "Fumble",
+  "FU_CLASH.Settings.enabled.Name": "Play Clash on attacks",
+  "FU_CLASH.Settings.enabled.Hint": "When a character attacks a single target, play the clash animation. Hit = the attacker wins, Miss = the target wins and shoves the attacker back.",
+  "FU_CLASH.Settings.includeSpells.Name": "Include spells",
+  "FU_CLASH.Settings.includeSpells.Hint": "Also clash on Magic Checks that target a single enemy (compared against Magic Defense).",
+  "FU_CLASH.Settings.speed.Name": "Animation speed (this client)",
+  "FU_CLASH.Settings.speed.Hint": "1 is normal speed, higher is faster.",
+  "FU_CLASH.Settings.shake.Name": "Screen shake on impact (this client)",
+  "FU_CLASH.Settings.shake.Hint": "Shakes the board only. Ignored if your system asks for reduced motion.",
+  "FU_CLASH.Settings.zoom.Name": "Zoom the camera on the clash (this client)",
+  "FU_CLASH.Settings.zoom.Hint": "The camera zooms in on the two fighters and returns afterwards.",
+  "FU_CLASH.Test.Title": "Test Clash",
+  "FU_CLASH.Test.Prompt": "Who wins this clash?",
+  "FU_CLASH.Test.Hit": "Hit (attacker wins)",
+  "FU_CLASH.Test.Miss": "Miss (target wins)",
+  "FU_CLASH.Test.NeedTokens": "Select the attacker's token and target exactly one defender first."
+}

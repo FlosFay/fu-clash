@@ -1,0 +1,21 @@
+{
+  "id": "fu-clash",
+  "title": "FU Clash",
+  "description": "Limbus Company-style Clash animation for Fabula Ultima: the attacker and the target rush into each other, the winner of the Accuracy Check shoves the loser back to their original spot, then the attack animation plays.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "14"
+  },
+  "authors": [{ "name": "Featherine (Pup)" }],
+  "esmodules": ["scripts/main.mjs"],
+  "styles": ["styles/clash.css"],
+  "languages": [
+    { "lang": "en", "name": "English", "path": "lang/en.json" },
+    { "lang": "th", "name": "ภาษาไทย", "path": "lang/th.json" }
+  ],
+  "socket": true,
+  "relationships": {
+    "systems": [{ "id": "projectfu", "type": "system", "compatibility": {} }]
+  }
+}

@@ -1,0 +1,124 @@
+/* FU Clash — Prismatic Reflections: deep navy glass, pastel prism light, thin gradient hairlines */
+
+.fuclash-root {
+	--fuclash-prism: linear-gradient(135deg, #9ec5ff, #c3a6ff, #ffc9a8, #a8f0d2, #ffb3d1);
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	pointer-events: none;
+	overflow: hidden;
+	font-family: "Cormorant Garamond", "Noto Serif Thai", "Palatino Linotype", Georgia, serif;
+}
+
+.fuclash-dim {
+	position: absolute;
+	inset: 0;
+	background:
+		radial-gradient(ellipse at center, rgba(8, 12, 36, 0) 25%, rgba(8, 12, 36, 0.72) 100%),
+		rgba(8, 12, 36, 0.28);
+}
+
+/* diagonal prism streaks framing the screen (Limbus-style speed lines, but made of light) */
+.fuclash-streaks i {
+	position: absolute;
+	left: -10%;
+	width: 120%;
+	height: 2px;
+	top: calc(10% + var(--i) * 26%);
+	background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9) 35%, rgba(195, 166, 255, 0.8) 65%, transparent);
+	transform: rotate(-22deg);
+	opacity: 0.55;
+	filter: drop-shadow(0 0 4px rgba(190, 210, 255, 0.9));
+}
+.fuclash-streaks i:nth-child(even) {
+	transform: rotate(-22deg) translateY(14px);
+	opacity: 0.3;
+	height: 1px;
+}
+
+/* number plates floating above each fighter */
+.fuclash-plate {
+	position: absolute;
+	display: grid;
+	justify-items: center;
+	min-width: 76px;
+	padding: 3px 14px 6px;
+	border: 1.5px solid transparent;
+	border-radius: 12px;
+	background:
+		linear-gradient(rgba(14, 20, 48, 0.9), rgba(14, 20, 48, 0.78)) padding-box,
+		var(--fuclash-prism) border-box;
+	box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent), 0 4px 14px rgba(0, 0, 0, 0.5);
+	color: #f4f1ff;
+	text-align: center;
+	transition: scale 0.25s ease, opacity 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
+}
+.fuclash-plate-label {
+	font-size: 10px;
+	letter-spacing: 0.28em;
+	text-transform: uppercase;
+	color: color-mix(in srgb, var(--c) 80%, #fff);
+}
+.fuclash-plate-value {
+	font-size: 34px;
+	line-height: 1;
+	font-weight: 600;
+	text-shadow: 0 0 10px var(--c);
+}
+.fuclash-plate-tag {
+	margin-top: 2px;
+	font-size: 10px;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+	color: #ffe6a8;
+}
+.fuclash-plate.is-winner {
+	scale: 1.28;
+	box-shadow: 0 0 26px var(--c), 0 0 8px #fff, 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.fuclash-plate.is-loser {
+	scale: 0.88;
+	opacity: 0.6;
+	filter: grayscale(0.6) brightness(0.8);
+}
+
+/* impact */
+.fuclash-flash {
+	position: absolute;
+	inset: 0;
+	background: radial-gradient(circle at center, #fff 0%, rgba(214, 200, 255, 0.55) 45%, rgba(214, 200, 255, 0) 80%);
+	opacity: 0;
+}
+.fuclash-burst {
+	position: absolute;
+	border-radius: 50%;
+	background: conic-gradient(from 0deg, #9ec5ff, #c3a6ff, #ffc9a8, #a8f0d2, #ffb3d1, #9ec5ff);
+	-webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.85) 30%, transparent 70%);
+	mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, 0.85) 30%, transparent 70%);
+	mix-blend-mode: screen;
+}
+.fuclash-ring {
+	position: absolute;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	box-shadow: 0 0 18px rgba(255, 255, 255, 0.8), inset 0 0 14px rgba(255, 255, 255, 0.5);
+}
+.fuclash-spark {
+	position: absolute;
+	border-radius: 50%;
+	box-shadow: 0 0 8px #fff;
+}
+.fuclash-slash {
+	position: absolute;
+	height: 5px;
+	border-radius: 3px;
+	transform-origin: center;
+	background: linear-gradient(90deg, transparent, #fff 20%, var(--c) 60%, transparent);
+	box-shadow: 0 0 14px var(--c), 0 0 4px #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.fuclash-streaks {
+		display: none;
+	}
+}

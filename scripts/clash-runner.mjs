@@ -1,0 +1,317 @@
+import { Ease, mix, planClash } from './math.mjs';
+import { ClashOverlay } from './overlay.mjs';
+
+const MODULE_ID = 'fu-clash';
+const setting = (key) => game.settings.get(MODULE_ID, key);
+
+/** Prismatic Reflections: allies are cool light, enemies crimson, everyone else soft violet */
+const COLORS = { ally: 0x9ec5ff, enemy: 0xff6b8b, other: 0xd6c2ff };
+const sideColor = (token) => {
+	const d = token.document?.disposition;
+	return d > 0 ? COLORS.ally : d < 0 ? COLORS.enemy : COLORS.other;
+};
+
+/**
+ * Plays one clash on the current client. Everything here is purely visual: token documents are never touched.
+ * The real tokens are only hidden while two proxy sprites do the dash / shove / return.
+ */
+export class ClashRunner {
+	static #chain = Promise.resolve();
+
+	/** Clashes are queued so two attacks in quick succession do not overlap */
+	static enqueue(payload) {
+		ClashRunner.#chain = ClashRunner.#chain
+			.then(() => new ClashRunner(payload).play())
+			.catch((err) => console.error(`${MODULE_ID} |`, err));
+		return ClashRunner.#chain;
+	}
+
+	constructor(payload) {
+		this.p = payload;
+		this.k = 1 / Math.min(Math.max(Number(setting('speed')) || 1, 0.25), 4);
+		this.aborted = false;
+		this.ghosts = new Set();
+	}
+
+	abort() {
+		this.aborted = true;
+	}
+
+	wait(ms) {
+		return new Promise((res) => setTimeout(res, ms * this.k));
+	}
+
+	tween(ms, onUpdate, ease = Ease.linear) {
+		return new Promise((resolve) => {
+			const dur = Math.max(1, ms * this.k);
+			const t0 = performance.now();
+			const step = (now) => {
+				if (this.aborted) return resolve();
+				const t = Math.min(1, (now - t0) / dur);
+				onUpdate(ease(t), t);
+				if (t < 1) requestAnimationFrame(step);
+				else resolve();
+			};
+			requestAnimationFrame(step);
+		});
+	}
+
+	/* ------------------------------------------------------------------ */
+
+	#makeSide(id, token) {
+		const mesh = token.mesh;
+		const sprite = new PIXI.Sprite(mesh.texture);
+		sprite.anchor.set(mesh.anchor?.x ?? 0.5, mesh.anchor?.y ?? 0.5);
+		sprite.width = Math.abs(mesh.width);
+		sprite.height = Math.abs(mesh.height);
+		if (mesh.scale.x < 0) sprite.scale.x *= -1;
+		sprite.position.set(mesh.position.x, mesh.position.y);
+		sprite.rotation = mesh.rotation ?? 0;
+		const c = token.center;
+		return {
+			id,
+			token,
+			sprite,
+			base: { x: sprite.position.x, y: sprite.position.y },
+			rot0: sprite.rotation,
+			center0: { x: c.x, y: c.y },
+			pos: { x: c.x, y: c.y },
+			size: Math.max(Math.abs(mesh.width), Math.abs(mesh.height)),
+			color: sideColor(token),
+		};
+	}
+
+	#place(s, x, y) {
+		s.pos = { x, y };
+		s.sprite.position.set(s.base.x + (x - s.center0.x), s.base.y + (y - s.center0.y));
+	}
+
+	#moveTo(s, from, to, t) {
+		this.#place(s, mix(from.x, to.x, t), mix(from.y, to.y, t));
+	}
+
+	#ghost(s) {
+		const g = new PIXI.Sprite(s.sprite.texture);
+		g.anchor.copyFrom(s.sprite.anchor);
+		g.scale.copyFrom(s.sprite.scale);
+		g.position.copyFrom(s.sprite.position);
+		g.rotation = s.sprite.rotation;
+		g.tint = s.color;
+		g.alpha = 0.4;
+		this.layer.addChildAt(g, 0);
+		this.ghosts.add(g);
+		const t0 = performance.now();
+		const dur = 260 * this.k;
+		const fade = (now) => {
+			if (g.destroyed) return;
+			const t = Math.min(1, (now - t0) / dur);
+			g.alpha = 0.4 * (1 - t);
+			if (t < 1) return requestAnimationFrame(fade);
+			this.layer.removeChild(g);
+			g.destroy();
+			this.ghosts.delete(g);
+		};
+		requestAnimationFrame(fade);
+	}
+
+	async #zoomTo(mid) {
+		if (!setting('zoom') || typeof canvas.animatePan !== 'function') return;
+		const st = canvas.stage;
+		this.view = { x: st.pivot.x, y: st.pivot.y, scale: st.scale.x };
+		const scale = Math.min(this.view.scale * 1.3, Math.max(this.view.scale, 2));
+		try {
+			await canvas.animatePan({ x: mid.x, y: mid.y, scale, duration: 350 * this.k });
+		} catch (err) {
+			console.warn(`${MODULE_ID} | camera zoom failed`, err);
+		}
+	}
+
+	/* ------------------------------------------------------------------ */
+
+	async play() {
+		const { p } = this;
+		if (!canvas?.ready || !canvas.scene) return;
+
+		const [aDoc, dDoc] = await Promise.all([fromUuid(p.attacker), fromUuid(p.defender)]);
+		const A = aDoc?.object;
+		const D = dDoc?.object;
+		if (!A?.mesh || !D?.mesh || aDoc.parent?.id !== canvas.scene.id) return;
+		if (!A.visible || !D.visible) return; // not visible to this player (fog / hidden token)
+		if (!game.user.isGM && (aDoc.hidden || dDoc.hidden)) return;
+
+		const hit = p.outcome === 'hit';
+		const grid = canvas.grid.size;
+		const sA = this.#makeSide('A', A);
+		const sD = this.#makeSide('D', D);
+		const plan = planClash({ cA: sA.center0, cD: sD.center0, sizeA: sA.size, sizeD: sD.size, grid, hit });
+		const W = hit ? sA : sD;
+		const L = hit ? sD : sA;
+		const power = p.critical ? 1.8 : 1;
+
+		this.layer = new PIXI.Container();
+		this.layer.sortableChildren = true;
+		W.sprite.zIndex = 2;
+		L.sprite.zIndex = 1;
+		this.layer.addChild(sA.sprite, sD.sprite);
+		canvas.stage.addChild(this.layer);
+
+		this.overlay = new ClashOverlay({ k: this.k });
+		this.view = null;
+
+		const onTeardown = Hooks.on('canvasTearDown', () => this.abort());
+		const watchdog = setTimeout(() => this.abort(), 25000);
+
+		// keep the real meshes hidden even if something refreshes the token while we play,
+		// and keep the DOM plates glued to their sprites
+		const frame = () => {
+			A.mesh.renderable = false;
+			D.mesh.renderable = false;
+			this.overlay?.update();
+			this.raf = requestAnimationFrame(frame);
+		};
+		frame();
+
+		try {
+			this.overlay.addPlate({
+				key: 'A',
+				color: sA.color,
+				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
+				value: p.atkValue,
+				tag: p.critical ? game.i18n.localize('FU_CLASH.Critical') : p.fumble ? game.i18n.localize('FU_CLASH.Fumble') : '',
+				world: () => ({ x: sA.pos.x, y: sA.pos.y - sA.size / 2 - 6 }),
+			});
+			this.overlay.addPlate({
+				key: 'D',
+				color: sD.color,
+				label: p.defKey === 'mdef' ? 'M.DEF' : 'DEF',
+				value: p.defValue,
+				world: () => ({ x: sD.pos.x, y: sD.pos.y - sD.size / 2 - 6 }),
+			});
+
+			await Promise.all([this.#zoomTo(plan.mid), this.wait(320)]);
+
+			// 1) wind-up: both step back
+			await this.tween(
+				220,
+				(t) => {
+					this.#moveTo(sA, sA.center0, plan.windA, t);
+					this.#moveTo(sD, sD.center0, plan.windD, t);
+				},
+				Ease.outCubic,
+			);
+
+			// 2) dash into each other, leaving a short afterimage trail
+			let n = 0;
+			await this.tween(
+				240,
+				(t) => {
+					this.#moveTo(sA, plan.windA, plan.contactA, t);
+					this.#moveTo(sD, plan.windD, plan.contactD, t);
+					if (n++ % 3 === 0) {
+						this.#ghost(sA);
+						this.#ghost(sD);
+					}
+				},
+				Ease.inCubic,
+			);
+			if (this.aborted) return;
+
+			// 3) impact
+			const spot = { x: (plan.contactA.x + plan.contactD.x) / 2, y: (plan.contactA.y + plan.contactD.y) / 2 };
+			this.overlay.flash(power);
+			this.overlay.burst(spot, { power, color: W.color });
+			this.overlay.shake(power);
+			this.overlay.setWinner(W.id);
+			L.sprite.tint = 0xffc8d4;
+			setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 140 * this.k);
+			await this.wait(p.critical ? 170 : 110); // hit-stop
+
+			// 4) the winner shoves the loser back to the loser's original spot
+			const tilt = (plan.dirW.x >= 0 ? 1 : -1) * 0.24;
+			await Promise.all([
+				this.tween(
+					430,
+					(t) => {
+						this.#moveTo(L, plan.contactLoser, plan.loserOrigin, t);
+						L.sprite.rotation = L.rot0 + tilt * (1 - t);
+					},
+					Ease.outCubic,
+				),
+				this.tween(480, (t) => this.#moveTo(W, plan.contactWinner, plan.winnerFinal, t), Ease.outQuart),
+			]);
+			L.sprite.rotation = L.rot0;
+			if (this.aborted) return;
+
+			// 5) the winner's attack animation
+			await this.#strike(plan, W, L, hit);
+
+			// 6) winner goes home
+			await this.tween(320, (t) => this.#moveTo(W, plan.winnerFinal, plan.winnerOrigin, t), Ease.inOutCubic);
+		} finally {
+			clearTimeout(watchdog);
+			Hooks.off('canvasTearDown', onTeardown);
+			cancelAnimationFrame(this.raf);
+			await this.#cleanup(A, D);
+		}
+	}
+
+	async #strike(plan, W, L, hit) {
+		const ctx = {
+			outcome: this.p.outcome,
+			hit,
+			critical: !!this.p.critical,
+			fumble: !!this.p.fumble,
+			attacker: hit ? W.token : L.token,
+			defender: hit ? L.token : W.token,
+			winner: W.token,
+			loser: L.token,
+			/** set true if your own animation (Sequencer, Automated Animations, ...) handles the strike */
+			handled: false,
+			/** push a Promise here so the module waits for your animation before sending the winner home */
+			promises: [],
+		};
+		Hooks.callAll('fu-clash.attackAnimation', ctx);
+		if (ctx.handled) {
+			await Promise.race([Promise.allSettled(ctx.promises), new Promise((res) => setTimeout(res, 8000))]);
+			return;
+		}
+
+		// built-in default strike: small lunge + prism slash on the loser
+		const dir = plan.dirW;
+		const from = { ...W.pos };
+		const lunge = { x: from.x + dir.x * canvas.grid.size * 0.18, y: from.y + dir.y * canvas.grid.size * 0.18 };
+		await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
+		const angle = dir.x >= 0 ? 35 : -35;
+		this.overlay.slash(L.pos, { angle, color: W.color });
+		if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
+		this.overlay.burst(L.pos, { power: 0.6, color: W.color });
+		this.overlay.shake(0.5);
+		L.sprite.tint = 0xffc8d4;
+		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);
+		await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
+		await this.wait(120);
+	}
+
+	async #cleanup(A, D) {
+		for (const t of [A, D]) {
+			try {
+				if (t?.mesh && !t.mesh.destroyed) t.mesh.renderable = true;
+			} catch {
+				/* token was removed meanwhile */
+			}
+		}
+		try {
+			this.layer?.destroy({ children: true, texture: false, baseTexture: false });
+		} catch (err) {
+			console.warn(`${MODULE_ID} | layer cleanup`, err);
+		}
+		this.ghosts.clear();
+
+		const jobs = [];
+		if (this.overlay) jobs.push(this.aborted ? Promise.resolve(this.overlay.kill()) : this.overlay.destroy());
+		if (this.view && canvas?.ready && typeof canvas.animatePan === 'function') {
+			jobs.push(canvas.animatePan({ ...this.view, duration: 450 * this.k }).catch(() => {}));
+		}
+		await Promise.all(jobs);
+	}
+}

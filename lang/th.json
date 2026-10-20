@@ -1,0 +1,19 @@
+{
+  "FU_CLASH.Critical": "คริติคอล",
+  "FU_CLASH.Fumble": "พลาดยับ",
+  "FU_CLASH.Settings.enabled.Name": "เล่น Clash ตอนโจมตี",
+  "FU_CLASH.Settings.enabled.Hint": "เมื่อตัวละครโจมตีเป้าหมายเดียว จะเล่นแอนิเมชันปะทะ Hit คือผู้โจมตีชนะ Miss คือเป้าหมายชนะและผลักผู้โจมตีกลับ",
+  "FU_CLASH.Settings.includeSpells.Name": "รวมเวทมนตร์ด้วย",
+  "FU_CLASH.Settings.includeSpells.Hint": "เล่น Clash กับ Magic Check ที่เล็งศัตรูตัวเดียวด้วย (เทียบกับ Magic Defense)",
+  "FU_CLASH.Settings.speed.Name": "ความเร็วแอนิเมชัน (เฉพาะเครื่องนี้)",
+  "FU_CLASH.Settings.speed.Hint": "1 คือความเร็วปกติ ค่ามากขึ้นจะเร็วขึ้น",
+  "FU_CLASH.Settings.shake.Name": "จอสั่นตอนปะทะ (เฉพาะเครื่องนี้)",
+  "FU_CLASH.Settings.shake.Hint": "สั่นเฉพาะกระดานเกม ไม่สั่น UI และจะปิดเองถ้าระบบตั้งค่าลดการเคลื่อนไหวไว้",
+  "FU_CLASH.Settings.zoom.Name": "ซูมกล้องเข้าหาคู่ปะทะ (เฉพาะเครื่องนี้)",
+  "FU_CLASH.Settings.zoom.Hint": "กล้องซูมเข้าหาตัวละครทั้งสอง แล้วกลับมาที่เดิมเมื่อจบ",
+  "FU_CLASH.Test.Title": "ทดสอบ Clash",
+  "FU_CLASH.Test.Prompt": "ใครเป็นฝ่ายชนะการปะทะนี้",
+  "FU_CLASH.Test.Hit": "Hit (ผู้โจมตีชนะ)",
+  "FU_CLASH.Test.Miss": "Miss (เป้าหมายชนะ)",
+  "FU_CLASH.Test.NeedTokens": "ต้องเลือก Token ของผู้โจมตี และเล็งผู้ป้องกันเพียงหนึ่งตัวก่อน"
+}
