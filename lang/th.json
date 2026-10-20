@@ -15,5 +15,14 @@
   "FU_CLASH.Test.Prompt": "ใครเป็นฝ่ายชนะการปะทะนี้",
   "FU_CLASH.Test.Hit": "Hit (ผู้โจมตีชนะ)",
   "FU_CLASH.Test.Miss": "Miss (เป้าหมายชนะ)",
-  "FU_CLASH.Test.NeedTokens": "ต้องเลือก Token ของผู้โจมตี และเล็งผู้ป้องกันเพียงหนึ่งตัวก่อน"
+  "FU_CLASH.Test.NeedTokens": "ต้องเลือก Token ของผู้โจมตี และเล็งผู้ป้องกันเพียงหนึ่งตัวก่อน",
+  "FU_CLASH.Settings.useSequencer.Name": "ใช้เอฟเฟกต์ JB2A / Sequencer ตอนฟัน",
+  "FU_CLASH.Settings.useSequencer.Hint": "ต้องมีโมดูล Sequencer (และชุดเอฟเฟกต์อย่าง JB2A) ถ้าไม่มี หรือช่อง path ด้านล่างว่างหรือผิด จะใช้รอยฟันปริซึมในตัวแทน",
+  "FU_CLASH.Settings.strikeEffect.Name": "เอฟเฟกต์ตอนฟัน (path ใน Sequencer Database)",
+  "FU_CLASH.Settings.strikeEffect.Hint": "เช่น path ที่ดูได้จาก Sequencer Database Viewer ขึ้นต้นด้วย jb2a เว้นว่างไว้เพื่อใช้รอยฟันในตัว",
+  "FU_CLASH.Settings.strikeMode.Name": "วิธีวางเอฟเฟกต์ตอนฟัน",
+  "FU_CLASH.Settings.strikeMode.Hint": "บนเป้าหมาย: เล่นที่ฝั่งผู้แพ้ ยืดจากผู้ชนะ: เล่นจากผู้ชนะไปหาผู้แพ้ (เหมาะกับเอฟเฟกต์แบบกระสุนหรือลำแสง)",
+  "FU_CLASH.Settings.strikeMode.onTarget": "บนเป้าหมาย",
+  "FU_CLASH.Settings.strikeMode.stretch": "ยืดจากผู้ชนะไปหาผู้แพ้",
+  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: ไม่พบเอฟเฟกต์ \"{path}\" ใน Sequencer Database จึงใช้รอยฟันในตัวแทน"
 }

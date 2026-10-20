@@ -17,6 +17,7 @@ const sideColor = (token) => {
  */
 export class ClashRunner {
 	static #chain = Promise.resolve();
+	static #warned = new Set();
 
 	/** Clashes are queued so two attacks in quick succession do not overlap */
 	static enqueue(payload) {
@@ -276,20 +277,55 @@ export class ClashRunner {
 			return;
 		}
 
-		// built-in default strike: small lunge + prism slash on the loser
+		// built-in strike: small lunge + hit flash on the loser. The slash itself is a JB2A (Sequencer)
+		// effect when one is configured and usable, otherwise the built-in prism slash.
 		const dir = plan.dirW;
 		const from = { ...W.pos };
 		const lunge = { x: from.x + dir.x * canvas.grid.size * 0.18, y: from.y + dir.y * canvas.grid.size * 0.18 };
 		await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
-		const angle = dir.x >= 0 ? 35 : -35;
-		this.overlay.slash(L.pos, { angle, color: W.color });
-		if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
-		this.overlay.burst(L.pos, { power: 0.6, color: W.color });
+		const fx = this.#sequencerStrike(W, L);
+		if (!fx) {
+			const angle = dir.x >= 0 ? 35 : -35;
+			this.overlay.slash(L.pos, { angle, color: W.color });
+			if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
+		}
+		this.overlay.burst(L.pos, { power: fx ? 0.35 : 0.6, color: W.color });
 		this.overlay.shake(0.5);
 		L.sprite.tint = 0xffc8d4;
 		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);
 		await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
+		if (fx) await Promise.race([fx, new Promise((res) => setTimeout(res, 6000))]);
 		await this.wait(120);
+	}
+
+	/**
+	 * Plays the configured JB2A / Sequencer effect at the proxy positions (the real tokens are still at their
+	 * origins while the clash plays). Returns a Promise, or null when it cannot be used, so the caller falls back
+	 * to the built-in slash.
+	 */
+	#sequencerStrike(W, L) {
+		try {
+			if (!setting('useSequencer')) return null;
+			const path = String(setting('strikeEffect') ?? '').trim();
+			const S = globalThis.Sequencer;
+			if (!path || !S || typeof globalThis.Sequence !== 'function') return null;
+			const db = S.Database;
+			if (typeof db?.entryExists === 'function' && !db.entryExists(path)) {
+				if (game.user.isGM && !ClashRunner.#warned.has(path)) {
+					ClashRunner.#warned.add(path);
+					ui.notifications?.warn(game.i18n.format('FU_CLASH.Sequencer.UnknownPath', { path }));
+				}
+				return null;
+			}
+			const seq = new Sequence();
+			const fx = seq.effect().file(path);
+			if (setting('strikeMode') === 'stretch') fx.atLocation({ ...W.pos }).stretchTo({ ...L.pos });
+			else fx.atLocation({ ...L.pos });
+			return Promise.resolve(seq.play()).catch((err) => console.warn(`${MODULE_ID} | Sequencer effect failed`, err));
+		} catch (err) {
+			console.warn(`${MODULE_ID} | Sequencer effect failed`, err);
+			return null;
+		}
 	}
 
 	async #cleanup(A, D) {

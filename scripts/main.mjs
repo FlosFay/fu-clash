@@ -17,6 +17,17 @@ Hooks.once('init', () => {
 	reg('enabled', { scope: 'world', type: Boolean, default: true });
 	reg('includeSpells', { scope: 'world', type: Boolean, default: true });
 	reg('speed', { scope: 'client', type: Number, default: 1, range: { min: 0.5, max: 2, step: 0.1 } });
+	reg('useSequencer', { scope: 'world', type: Boolean, default: true });
+	reg('strikeEffect', { scope: 'world', type: String, default: '' });
+	reg('strikeMode', {
+		scope: 'world',
+		type: String,
+		default: 'onTarget',
+		choices: {
+			onTarget: 'FU_CLASH.Settings.strikeMode.onTarget',
+			stretch: 'FU_CLASH.Settings.strikeMode.stretch',
+		},
+	});
 	reg('shake', { scope: 'client', type: Boolean, default: true });
 	reg('zoom', { scope: 'client', type: Boolean, default: true });
 });

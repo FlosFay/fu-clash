@@ -15,5 +15,14 @@
   "FU_CLASH.Test.Prompt": "Who wins this clash?",
   "FU_CLASH.Test.Hit": "Hit (attacker wins)",
   "FU_CLASH.Test.Miss": "Miss (target wins)",
-  "FU_CLASH.Test.NeedTokens": "Select the attacker's token and target exactly one defender first."
+  "FU_CLASH.Test.NeedTokens": "Select the attacker's token and target exactly one defender first.",
+  "FU_CLASH.Settings.useSequencer.Name": "Use a JB2A / Sequencer effect for the strike",
+  "FU_CLASH.Settings.useSequencer.Hint": "Needs the Sequencer module (and an effect pack such as JB2A). Falls back to the built-in prism slash when it is missing or the path below is empty or wrong.",
+  "FU_CLASH.Settings.strikeEffect.Name": "Strike effect (Sequencer database path)",
+  "FU_CLASH.Settings.strikeEffect.Hint": "For example a path from the Sequencer Database Viewer, starting with jb2a. Leave empty to use the built-in slash.",
+  "FU_CLASH.Settings.strikeMode.Name": "How the strike effect is placed",
+  "FU_CLASH.Settings.strikeMode.Hint": "On the target: plays on the loser. Stretch: plays from the winner to the loser (projectile or beam style effects).",
+  "FU_CLASH.Settings.strikeMode.onTarget": "On the target",
+  "FU_CLASH.Settings.strikeMode.stretch": "Stretch from winner to loser",
+  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: the Sequencer database has no effect called \"{path}\". Using the built-in slash instead."
 }

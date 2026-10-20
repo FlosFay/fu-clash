@@ -32,9 +32,13 @@ game.modules.get("fu-clash").api.clash({
 });
 ```
 
+## JB2A / Sequencer strike effect (v0.2.0)
+
+Install **Sequencer** and a JB2A pack, then in *Module Settings* → FU Clash paste a Sequencer database path (e.g. one copied from Sequencer's Database Viewer, starting with `jb2a.`) into **Strike effect**. At the strike moment the module plays it with `new Sequence().effect().file(path)`, placed either **on the target** or **stretched from winner to loser**. If Sequencer is missing, the path is empty, or the path is not in the database, the built-in prism slash plays instead (the GM gets a one-time warning for an unknown path).
+
 ## Plug in your own attack animation
 
-The built-in strike is a small lunge plus a prism slash. To use Sequencer / Automated Animations / anything else instead:
+The built-in strike is a small lunge plus a prism slash (or the Sequencer effect above). To use Automated Animations / anything else instead:
 
 ```js
 Hooks.on("fu-clash.attackAnimation", (ctx) => {
@@ -48,8 +52,9 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
-## Known limits (v0.1.0)
+## Known limits (v0.2.0)
 
 - 1-vs-1 only: attacks with several targets do not clash.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.
+- The Sequencer effect is drawn by Foundry under the clash sprites, so a big effect can be partly covered by the fighters. Not yet checked in a live world.
 - Written against the system's current source (Foundry v13/v14). Not yet tested inside a live Foundry world.
