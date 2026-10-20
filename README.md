@@ -19,6 +19,15 @@ Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and ch
 2. The fighters dash into each other and lock together in the middle. The numbers **roll** (random numbers with a vertical light streak) and settle one after the other: attacker's Accuracy first, then the defender's Defense.
 3. Only then the win/lose animation plays: the winner's plate grows and glows, the loser's dims, the winner shoves the loser back to their original spot and strikes.
 
+## Prismatic Reflections styling
+
+Same motif as the other FU modules (see the project's design reference):
+
+- **Allies** (friendly tokens): cool white/blue light, a four-point compass star on top of the plate, flowers and leaves on the corners; flower petals scatter on the impact.
+- **Enemies** (hostile tokens): crimson thorn shards on the plate and a sharper star, no flowers; the impact bursts into crimson crystal shards.
+- **Everyone else**: the compass star and a prism crystal.
+- Pastel prism palette (soft blue, periwinkle, peach, mint, pink) on a deep navy night-sky dim, slow glints over the plates, four-point sparkles when a number settles, and faint drifting "sparkles of memory". Motion respects the system's reduced-motion setting.
+
 ## Try it without rolling
 
 Select the attacker, target one defender, then run this as a macro:
@@ -58,7 +67,7 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
-## Known limits (v0.2.0)
+## Known limits (v0.4.0)
 
 - 1-vs-1 only: attacks with several targets do not clash.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.

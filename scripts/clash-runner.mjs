@@ -6,10 +6,11 @@ const setting = (key) => game.settings.get(MODULE_ID, key);
 
 /** Prismatic Reflections: allies are cool light, enemies crimson, everyone else soft violet */
 const COLORS = { ally: 0x9ec5ff, enemy: 0xff6b8b, other: 0xd6c2ff };
-const sideColor = (token) => {
+const sideTheme = (token) => {
 	const d = token.document?.disposition;
-	return d > 0 ? COLORS.ally : d < 0 ? COLORS.enemy : COLORS.other;
+	return d > 0 ? 'ally' : d < 0 ? 'enemy' : 'other';
 };
+const sideColor = (token) => COLORS[sideTheme(token)];
 
 /**
  * Plays one clash on the current client. Everything here is purely visual: token documents are never touched.
@@ -79,6 +80,7 @@ export class ClashRunner {
 			pos: { x: c.x, y: c.y },
 			size: Math.max(Math.abs(mesh.width), Math.abs(mesh.height)),
 			color: sideColor(token),
+			theme: sideTheme(token),
 		};
 	}
 
@@ -179,6 +181,7 @@ export class ClashRunner {
 				color: sA.color,
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
 				value: '?',
+				theme: sA.theme,
 				tag: p.critical ? game.i18n.localize('FU_CLASH.Critical') : p.fumble ? game.i18n.localize('FU_CLASH.Fumble') : '',
 				world: () => ({ x: sA.pos.x, y: sA.pos.y - sA.size / 2 - 6 }),
 			});
@@ -187,6 +190,7 @@ export class ClashRunner {
 				color: sD.color,
 				label: p.defKey === 'mdef' ? 'M.DEF' : 'DEF',
 				value: '?',
+				theme: sD.theme,
 				world: () => ({ x: sD.pos.x, y: sD.pos.y - sD.size / 2 - 6 }),
 			});
 			// while they run into each other the plates slide apart so both stay readable side by side
@@ -244,7 +248,7 @@ export class ClashRunner {
 
 			// 4) numbers settled: reveal the winner with the big impact
 			this.overlay.flash(power);
-			this.overlay.burst(spot, { power, color: W.color });
+			this.overlay.burst(spot, { power, color: W.color, theme: W.theme });
 			this.overlay.shake(power);
 			this.overlay.setWinner(W.id);
 			L.sprite.tint = 0xffc8d4;
@@ -313,7 +317,7 @@ export class ClashRunner {
 			this.overlay.slash(L.pos, { angle, color: W.color });
 			if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
 		}
-		this.overlay.burst(L.pos, { power: fx ? 0.35 : 0.6, color: W.color });
+		this.overlay.burst(L.pos, { power: fx ? 0.35 : 0.6, color: W.color, theme: W.theme });
 		this.overlay.shake(0.5);
 		L.sprite.tint = 0xffc8d4;
 		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);

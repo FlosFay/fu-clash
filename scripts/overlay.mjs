@@ -23,19 +23,82 @@ let plateCount = 0;
 const HEX = [[50, 0], [100, 28.868], [100, 86.603], [50, 115.47], [0, 86.603], [0, 28.868]];
 const hexPoints = (k) => HEX.map(([x, y]) => `${(50 + (x - 50) * k).toFixed(2)},${(57.735 + (y - 57.735) * k).toFixed(2)}`).join(' ');
 
-/** gold frame, black inside, faint amber dot-matrix, thin inner line, small diamonds on the top/bottom corners */
-const hexSvg = (id) => `<svg class="fuclash-hex" viewBox="0 0 100 115.47" aria-hidden="true">
+/* Prismatic Reflections palette: soft blue, periwinkle, peach, mint, pink */
+const PRISM = ['#9ec5ff', '#c3a6ff', '#ffc9a8', '#a8f0d2', '#ffb3d1'];
+const THORN = ['#ff6b8b', '#d9304f', '#ff9aa8', '#ffb6a0'];
+const FLOWER = ['#ffb3d1', '#ffc9a8', '#f4f1ff', '#c3a6ff'];
+
+/** outer vertices of the hexagon with the direction (degrees) pointing away from its centre */
+const CORNERS = [
+	[50, 0, -90],
+	[100, 28.868, -30],
+	[100, 86.603, 30],
+	[50, 115.47, 90],
+	[0, 86.603, 150],
+	[0, 28.868, 210],
+];
+
+const rad = (d) => (d * Math.PI) / 180;
+const petals = (r, fill) =>
+	[0, 1, 2, 3, 4].map((i) => `<ellipse cx="0" cy="${-r}" rx="${(r * 0.62).toFixed(2)}" ry="${r}" fill="${fill}" transform="rotate(${i * 72})"/>`).join('');
+const flowerAt = (x, y, r, fill) => `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)})">${petals(r, fill)}<circle r="${(r * 0.45).toFixed(2)}" fill="#ffe9a8"/></g>`;
+const leafAt = (x, y, ang, len) =>
+	`<path d="M0 0 Q${(len * 0.45).toFixed(2)} ${(-len * 0.32).toFixed(2)} ${len} 0 Q${(len * 0.45).toFixed(2)} ${(len * 0.32).toFixed(2)} 0 0Z" fill="#a8f0d2" fill-opacity=".92" stroke="#5fc9a0" stroke-width=".4" transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${ang})"/>`;
+const thornAt = (x, y, ang, len, fill) => `<path d="M0 -4.2 L${len} 0 L0 4.2Z" fill="${fill}" transform="translate(${x} ${y}) rotate(${ang})"/>`;
+const star4 = (x, y, s, fill, cls = '') =>
+	// the translate lives on a wrapper <g> so the CSS twinkle animation on the path cannot override it
+	`<g transform="translate(${x} ${y})"><path class="${cls}" d="M0 ${-11 * s} L${2.3 * s} ${-2.3 * s} L${11 * s} 0 L${2.3 * s} ${2.3 * s} L0 ${11 * s} L${-2.3 * s} ${2.3 * s} L${-11 * s} 0 L${-2.3 * s} ${-2.3 * s}Z" fill="${fill}"/></g>`;
+
+/**
+ * Pointy-top hexagon plate: gold frame + black interior with a faint dot-matrix (like the reference art), dressed
+ * in Prismatic Reflections: allies get a compass star, flowers and leaves; enemies get crimson thorn shards and no
+ * flowers; everyone else gets the star and a prism crystal.
+ * @param {string} id unique id prefix for the gradients
+ * @param {'ally'|'enemy'|'other'} theme
+ */
+const hexSvg = (id, theme = 'other') => {
+	const enemy = theme === 'enemy';
+	const edge = (enemy ? ['#ff9aa8', '#d9304f', '#ffb6a0', '#a3213f'] : PRISM)
+		.map((c, i, arr) => `<stop offset="${(i / (arr.length - 1)).toFixed(2)}" stop-color="${c}"/>`)
+		.join('');
+	let orn = '';
+	if (theme === 'ally') {
+		[1, 2, 4, 5].forEach((ci, n) => {
+			const [vx, vy, ang] = CORNERS[ci];
+			const fx = vx + Math.cos(rad(ang)) * 3;
+			const fy = vy + Math.sin(rad(ang)) * 3;
+			orn += leafAt(vx, vy, ang - 38, 13) + leafAt(vx, vy, ang + 38, 13) + flowerAt(fx, fy, 4.4, FLOWER[n % FLOWER.length]);
+		});
+		orn += star4(50, -6, 1, `url(#${id}-pearl)`, 'fuclash-star');
+		orn += `<path d="M50 112 L55 118 L50 125 L45 118Z" fill="url(#${id}-pearl)" stroke="#fff" stroke-width=".4"/>`;
+	} else if (enemy) {
+		CORNERS.forEach(([vx, vy, ang], n) => {
+			orn += thornAt(vx, vy, ang, n % 3 === 0 ? 14 : 11, n % 2 ? THORN[1] : THORN[0]);
+		});
+		orn += star4(50, -7, 1.1, '#ff6b8b', 'fuclash-star') + star4(50, -7, 0.55, '#fff0f2');
+		orn += `<path d="M50 112 L55 118 L50 126 L45 118Z" fill="#d9304f" stroke="#ffb6a0" stroke-width=".4"/>`;
+	} else {
+		orn += star4(50, -6, 1, `url(#${id}-pearl)`, 'fuclash-star');
+		orn += `<path d="M50 112 L55 118 L50 125 L45 118Z" fill="url(#${id}-pearl)" stroke="#fff" stroke-width=".4"/>`;
+	}
+	const dotA = enemy ? '#ff8a9c' : '#9ec5ff';
+	const dotB = enemy ? '#ffb6a0' : '#ffc9a8';
+	return `<svg class="fuclash-hex" viewBox="0 0 100 115.47" aria-hidden="true">
 <defs>
 <linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".35" stop-color="#d8a936"/><stop offset=".7" stop-color="#8a6416"/><stop offset="1" stop-color="#f3d56e"/></linearGradient>
-<pattern id="${id}-p" width="5" height="7" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="3.5" r=".7" fill="#ff9a3c" opacity=".38"/></pattern>
+<linearGradient id="${id}-e" x1="0" y1="0" x2="1" y2="1">${edge}</linearGradient>
+<linearGradient id="${id}-pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d9e6ff"/><stop offset="1" stop-color="#ffd9ec"/></linearGradient>
+<pattern id="${id}-p" width="10" height="7" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="3.5" r=".7" fill="${dotA}"/><circle cx="7.5" cy="1" r=".6" fill="${dotB}"/></pattern>
 </defs>
 <polygon points="${hexPoints(1)}" fill="url(#${id}-g)"/>
-<polygon points="${hexPoints(0.9)}" fill="#1b1407"/>
-<polygon points="${hexPoints(0.86)}" fill="#050505"/>
-<polygon points="${hexPoints(0.86)}" fill="url(#${id}-p)"/>
-<polygon points="${hexPoints(0.8)}" fill="none" stroke="#f3d56e" stroke-opacity=".55" stroke-width=".6"/>
-<path d="M50 -1 L53.2 3 L50 7 L46.8 3Z M50 122.5 L53.2 118.5 L50 114.5 L46.8 118.5Z" fill="#fff0a8" opacity=".9"/>
+<polygon points="${hexPoints(1)}" fill="none" stroke="url(#${id}-e)" stroke-width="1.2"/>
+<polygon points="${hexPoints(0.9)}" fill="#14100a"/>
+<polygon points="${hexPoints(0.86)}" fill="#050816"/>
+<polygon points="${hexPoints(0.86)}" fill="url(#${id}-p)" opacity=".42"/>
+<polygon points="${hexPoints(0.8)}" fill="none" stroke="url(#${id}-e)" stroke-opacity=".7" stroke-width=".6"/>
+${orn}
 </svg>`;
+};
 
 export class ClashOverlay {
 	/** @param {{k:number}} opts k = time multiplier (1 / speed) */
@@ -47,6 +110,15 @@ export class ClashOverlay {
 		this.dim = el('div', 'fuclash-dim', this.root);
 		this.streaks = el('div', 'fuclash-streaks', this.root);
 		for (let i = 0; i < 4; i++) el('i', '', this.streaks).style.setProperty('--i', i);
+		if (!reducedMotion()) {
+			for (let i = 0; i < 14; i++) {
+				const m = el('span', 'fuclash-mote', this.root);
+				m.style.setProperty('--x', `${Math.random() * 100}%`);
+				m.style.setProperty('--y', `${Math.random() * 100}%`);
+				m.style.setProperty('--d', `${(Math.random() * 2.6 * k).toFixed(2)}s`);
+				m.style.background = PRISM[i % PRISM.length];
+			}
+		}
 		document.body.append(this.root);
 		this.root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280 * k, fill: 'forwards' });
 	}
@@ -85,13 +157,13 @@ export class ClashOverlay {
 
 	/**
 	 * Hexagonal gold plate (pointy-top) that shows one number. Starts as "?" until roll() reveals the value.
-	 * @param {{key:string, color:number, label:string, value?:number|string, tag?:string, world:()=>{x:number,y:number}}} o
+	 * @param {{key:string, color:number, label:string, value?:number|string, tag?:string, theme?:'ally'|'enemy'|'other', world:()=>{x:number,y:number}}} o
 	 * @returns the plate record; set `dx` (CSS px) to shift it sideways
 	 */
-	addPlate({ key, color, label, value, tag, world }) {
+	addPlate({ key, color, label, value, tag, world, theme = 'other' }) {
 		const node = el('div', 'fuclash-plate', this.root);
 		node.style.setProperty('--c', css(color));
-		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`));
+		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`, theme));
 		el('span', 'fuclash-beam', node);
 		const out = el('span', 'fuclash-plate-value', node);
 		out.textContent = String(value ?? '?');
@@ -129,6 +201,7 @@ export class ClashOverlay {
 			show(finalValue ?? '?');
 			node.classList.remove('is-rolling', 'is-pending');
 			node.animate([{ scale: 1.4 }, { scale: 1 }], { duration: 260 * this.k, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+			this.#twinkle(node);
 		};
 		const n = Number(finalValue);
 		if (!Number.isFinite(n) || reducedMotion()) {
@@ -155,6 +228,32 @@ export class ClashOverlay {
 				requestAnimationFrame(step);
 			};
 			requestAnimationFrame(step);
+		});
+	}
+
+	/** little four-point sparkles pop around a plate when its number settles */
+	#twinkle(node) {
+		if (reducedMotion()) return;
+		[
+			[8, 22],
+			[92, 70],
+			[50, -2],
+		].forEach(([x, y], i) => {
+			const sp = el('span', 'fuclash-twinkle', node);
+			sp.style.left = `${x}%`;
+			sp.style.top = `${y}%`;
+			sp.style.background = PRISM[(i * 2) % PRISM.length];
+			animateAndRemove(
+				sp,
+				[
+					{ transform: 'translate(-50%,-50%) scale(0) rotate(0deg)', opacity: 1 },
+					{ transform: 'translate(-50%,-50%) scale(1.5) rotate(45deg)', opacity: 1, offset: 0.4 },
+					{ transform: 'translate(-50%,-50%) scale(0) rotate(90deg)', opacity: 0 },
+				],
+				520 * this.k,
+				'ease-out',
+				i * 60 * this.k,
+			);
 		});
 	}
 
@@ -185,12 +284,12 @@ export class ClashOverlay {
 	}
 
 	/** prism burst + shock ring + sparks at a world position */
-	burst(world, { power = 1, color = 0xffffff } = {}) {
+	burst(world, { power = 1, color = 0xffffff, theme = 'other' } = {}) {
 		const { x, y } = this.toScreen(world);
 		const base = this.#base;
 		const k = this.k;
 
-		const disc = el('div', 'fuclash-burst', this.root);
+		const disc = el('div', `fuclash-burst${theme === 'enemy' ? ' is-enemy' : ''}`, this.root);
 		const size = base * 2.4 * power;
 		place(disc, x, y, size);
 		animateAndRemove(
@@ -214,28 +313,56 @@ export class ClashOverlay {
 			480 * k,
 		);
 
+		const palette = theme === 'enemy' ? THORN : PRISM;
 		const n = Math.round(14 * power);
 		for (let i = 0; i < n; i++) {
-			const s = el('span', 'fuclash-spark', this.root);
+			const sh = el('span', 'fuclash-shard', this.root);
 			const ang = Math.random() * Math.PI * 2;
 			const dist = base * (0.5 + Math.random() * 1.1) * power;
-			const sz = 4 + Math.random() * 6;
-			s.style.width = s.style.height = `${sz}px`;
-			s.style.background = i % 3 === 0 ? css(color) : '#fff';
-			s.style.left = `${x}px`;
-			s.style.top = `${y}px`;
+			const w = 6 + Math.random() * 8;
+			sh.style.width = `${w}px`;
+			sh.style.height = `${w * (1.4 + Math.random())}px`;
+			sh.style.background = palette[i % palette.length];
+			sh.style.left = `${x}px`;
+			sh.style.top = `${y}px`;
+			const spin = (Math.random() * 2 - 1) * 540;
 			animateAndRemove(
-				s,
+				sh,
 				[
-					{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+					{ transform: 'translate(-50%,-50%) rotate(0deg) scale(1)', opacity: 1 },
 					{
-						transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) scale(.1)`,
+						transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist}px)) rotate(${spin}deg) scale(.15)`,
 						opacity: 0,
 					},
 				],
 				(380 + Math.random() * 260) * k,
 				'cubic-bezier(.1,.7,.3,1)',
 			);
+		}
+		// allies scatter flower petals; enemies get no flowers
+		if (theme === 'ally') {
+			for (let i = 0; i < Math.round(8 * power); i++) {
+				const pe = el('span', 'fuclash-petal', this.root);
+				const ang = Math.random() * Math.PI * 2;
+				const dist = base * (0.4 + Math.random() * 0.9) * power;
+				const sz = 8 + Math.random() * 6;
+				pe.style.width = pe.style.height = `${sz}px`;
+				pe.style.background = FLOWER[i % FLOWER.length];
+				pe.style.left = `${x}px`;
+				pe.style.top = `${y}px`;
+				animateAndRemove(
+					pe,
+					[
+						{ transform: 'translate(-50%,-50%) rotate(0deg) scale(1)', opacity: 1 },
+						{
+							transform: `translate(calc(-50% + ${Math.cos(ang) * dist}px), calc(-50% + ${Math.sin(ang) * dist + dist * 0.6}px)) rotate(${(Math.random() * 2 - 1) * 400}deg) scale(.5)`,
+							opacity: 0,
+						},
+					],
+					(700 + Math.random() * 400) * k,
+					'cubic-bezier(.2,.6,.3,1)',
+				);
+			}
 		}
 	}
 

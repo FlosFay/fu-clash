@@ -25,7 +25,7 @@
 	width: 120%;
 	height: 2px;
 	top: calc(10% + var(--i) * 26%);
-	background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9) 35%, rgba(195, 166, 255, 0.8) 65%, transparent);
+	background: linear-gradient(90deg, transparent, #fff 22%, #9ec5ff 40%, #c3a6ff 58%, #ffc9a8 76%, transparent);
 	transform: rotate(-22deg);
 	opacity: 0.55;
 	filter: drop-shadow(0 0 4px rgba(190, 210, 255, 0.9));
@@ -123,6 +123,71 @@
 	filter: grayscale(0.6) brightness(0.8);
 }
 
+/* Prismatic Reflections details: glint over the plates, twinkling compass star, memory sparkles, shards, petals */
+.fuclash-plate::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+	background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.3) 48%, rgba(195, 166, 255, 0.24) 52%, transparent 62%);
+	background-size: 300% 100%;
+	mix-blend-mode: screen;
+	pointer-events: none;
+	animation: fuclash-glint 3.6s linear infinite;
+}
+@keyframes fuclash-glint {
+	from { background-position: 150% 0; }
+	to { background-position: -150% 0; }
+}
+.fuclash-star {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: fuclash-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes fuclash-twinkle {
+	0%, 100% { transform: scale(0.85); opacity: 0.8; }
+	50% { transform: scale(1.12); opacity: 1; }
+}
+.fuclash-plate.is-winner .fuclash-star {
+	animation-duration: 1.2s;
+}
+.fuclash-mote,
+.fuclash-twinkle {
+	position: absolute;
+	width: 9px;
+	height: 9px;
+	clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+	pointer-events: none;
+}
+.fuclash-mote {
+	left: var(--x);
+	top: var(--y);
+	opacity: 0;
+	animation: fuclash-mote 2.8s ease-in-out infinite;
+	animation-delay: var(--d);
+}
+@keyframes fuclash-mote {
+	0%, 100% { opacity: 0; transform: scale(0.3); }
+	50% { opacity: 0.75; transform: scale(1); }
+}
+.fuclash-twinkle {
+	width: 16px;
+	height: 16px;
+}
+.fuclash-shard {
+	position: absolute;
+	clip-path: polygon(50% 0, 100% 100%, 0 100%);
+	filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.8));
+}
+.fuclash-petal {
+	position: absolute;
+	border-radius: 70% 0 70% 0;
+	opacity: 0.95;
+}
+.fuclash-burst.is-enemy {
+	background: conic-gradient(from 0deg, #ff9aa8, #d9304f, #ffb6a0, #ff6b8b, #a3213f, #ff9aa8);
+}
+
 /* impact */
 .fuclash-flash {
 	position: absolute;
@@ -154,12 +219,17 @@
 	height: 5px;
 	border-radius: 3px;
 	transform-origin: center;
-	background: linear-gradient(90deg, transparent, #fff 20%, var(--c) 60%, transparent);
+	background: linear-gradient(90deg, transparent, #fff 18%, var(--c) 45%, #c3a6ff 72%, transparent);
 	box-shadow: 0 0 14px var(--c), 0 0 4px #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.fuclash-streaks {
+	.fuclash-streaks,
+	.fuclash-mote {
 		display: none;
+	}
+	.fuclash-plate::after,
+	.fuclash-star {
+		animation: none;
 	}
 }
