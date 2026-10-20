@@ -16,11 +16,33 @@ const el = (tag, cls, parent) => {
 const css = (n) => `#${(n >>> 0).toString(16).padStart(6, '0')}`;
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
+
+let plateCount = 0;
+
+/** pointy-top hexagon outline (viewBox 100 x 115.47), scaled around its centre */
+const HEX = [[50, 0], [100, 28.868], [100, 86.603], [50, 115.47], [0, 86.603], [0, 28.868]];
+const hexPoints = (k) => HEX.map(([x, y]) => `${(50 + (x - 50) * k).toFixed(2)},${(57.735 + (y - 57.735) * k).toFixed(2)}`).join(' ');
+
+/** gold frame, black inside, faint amber dot-matrix, thin inner line, small diamonds on the top/bottom corners */
+const hexSvg = (id) => `<svg class="fuclash-hex" viewBox="0 0 100 115.47" aria-hidden="true">
+<defs>
+<linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".35" stop-color="#d8a936"/><stop offset=".7" stop-color="#8a6416"/><stop offset="1" stop-color="#f3d56e"/></linearGradient>
+<pattern id="${id}-p" width="5" height="7" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="3.5" r=".7" fill="#ff9a3c" opacity=".38"/></pattern>
+</defs>
+<polygon points="${hexPoints(1)}" fill="url(#${id}-g)"/>
+<polygon points="${hexPoints(0.9)}" fill="#1b1407"/>
+<polygon points="${hexPoints(0.86)}" fill="#050505"/>
+<polygon points="${hexPoints(0.86)}" fill="url(#${id}-p)"/>
+<polygon points="${hexPoints(0.8)}" fill="none" stroke="#f3d56e" stroke-opacity=".55" stroke-width=".6"/>
+<path d="M50 -1 L53.2 3 L50 7 L46.8 3Z M50 122.5 L53.2 118.5 L50 114.5 L46.8 118.5Z" fill="#fff0a8" opacity=".9"/>
+</svg>`;
+
 export class ClashOverlay {
 	/** @param {{k:number}} opts k = time multiplier (1 / speed) */
 	constructor({ k = 1 } = {}) {
 		this.k = k;
 		this.plates = [];
+		this.dead = false;
 		this.root = el('div', 'fuclash-root');
 		this.dim = el('div', 'fuclash-dim', this.root);
 		this.streaks = el('div', 'fuclash-streaks', this.root);
@@ -62,13 +84,20 @@ export class ClashOverlay {
 	/* ------------------------------------------------------------------ */
 
 	/**
-	 * @param {{key:string, color:number, label:string, value:number|string, tag?:string, world:()=>{x:number,y:number}}} o
+	 * Hexagonal gold plate (pointy-top) that shows one number. Starts as "?" until roll() reveals the value.
+	 * @param {{key:string, color:number, label:string, value?:number|string, tag?:string, world:()=>{x:number,y:number}}} o
+	 * @returns the plate record; set `dx` (CSS px) to shift it sideways
 	 */
 	addPlate({ key, color, label, value, tag, world }) {
 		const node = el('div', 'fuclash-plate', this.root);
 		node.style.setProperty('--c', css(color));
+		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`));
+		el('span', 'fuclash-beam', node);
+		const out = el('span', 'fuclash-plate-value', node);
+		out.textContent = String(value ?? '?');
+		node.dataset.len = String(out.textContent.length);
+		if (value == null || value === '?') node.classList.add('is-pending');
 		el('span', 'fuclash-plate-label', node).textContent = label;
-		el('span', 'fuclash-plate-value', node).textContent = String(value ?? '?');
 		if (tag) el('span', 'fuclash-plate-tag', node).textContent = tag;
 		node.animate(
 			[
@@ -77,9 +106,56 @@ export class ClashOverlay {
 			],
 			{ duration: 260 * this.k, fill: 'both', easing: 'ease-out' },
 		);
-		this.plates.push({ key, node, world });
+		const plate = { key, node, world, dx: 0 };
+		this.plates.push(plate);
 		this.update();
-		return node;
+		return plate;
+	}
+
+	/**
+	 * Slot-machine style roll on one plate: random numbers flicker (with a vertical light streak), then the real
+	 * value pops in. Resolves once the final number is on screen.
+	 */
+	roll(key, finalValue, duration = 900) {
+		const plate = this.plates.find((x) => x.key === key);
+		if (!plate || this.dead) return Promise.resolve();
+		const { node } = plate;
+		const out = node.querySelector('.fuclash-plate-value');
+		const show = (v) => {
+			out.textContent = String(v);
+			node.dataset.len = String(out.textContent.length);
+		};
+		const settle = () => {
+			show(finalValue ?? '?');
+			node.classList.remove('is-rolling', 'is-pending');
+			node.animate([{ scale: 1.4 }, { scale: 1 }], { duration: 260 * this.k, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+		};
+		const n = Number(finalValue);
+		if (!Number.isFinite(n) || reducedMotion()) {
+			settle();
+			return Promise.resolve();
+		}
+		const hi = Math.max(20, Math.ceil(Math.abs(n) * 1.6));
+		node.classList.remove('is-pending');
+		node.classList.add('is-rolling');
+		const t0 = performance.now();
+		const dur = duration * this.k;
+		let last = 0;
+		return new Promise((resolve) => {
+			const step = (now) => {
+				if (this.dead) return resolve();
+				if (now - t0 >= dur) {
+					settle();
+					return resolve();
+				}
+				if (now - last >= 55) {
+					show(Math.floor(Math.random() * (hi + 1)));
+					last = now;
+				}
+				requestAnimationFrame(step);
+			};
+			requestAnimationFrame(step);
+		});
 	}
 
 	setWinner(winnerKey) {
@@ -93,7 +169,7 @@ export class ClashOverlay {
 	update() {
 		for (const p of this.plates) {
 			const pt = this.toScreen(p.world());
-			p.node.style.left = `${pt.x}px`;
+			p.node.style.left = `${pt.x + p.dx}px`;
 			p.node.style.top = `${pt.y}px`;
 		}
 	}
@@ -201,6 +277,7 @@ export class ClashOverlay {
 
 	/** fade the whole overlay away */
 	async destroy() {
+		this.dead = true;
 		const done = this.root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 * this.k, fill: 'forwards' }).finished;
 		try {
 			await done;
@@ -212,6 +289,7 @@ export class ClashOverlay {
 
 	/** immediate removal (error / abort path) */
 	kill() {
+		this.dead = true;
 		this.root.remove();
 	}
 }

@@ -36,49 +36,90 @@
 	height: 1px;
 }
 
-/* number plates floating above each fighter */
+/* hexagonal number plates floating above each fighter: gold frame, black inside */
 .fuclash-plate {
 	position: absolute;
-	display: grid;
-	justify-items: center;
-	min-width: 76px;
-	padding: 3px 14px 6px;
-	border: 1.5px solid transparent;
-	border-radius: 12px;
-	background:
-		linear-gradient(rgba(14, 20, 48, 0.9), rgba(14, 20, 48, 0.78)) padding-box,
-		var(--fuclash-prism) border-box;
-	box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent), 0 4px 14px rgba(0, 0, 0, 0.5);
-	color: #f4f1ff;
-	text-align: center;
-	transition: scale 0.25s ease, opacity 0.25s ease, filter 0.25s ease, box-shadow 0.25s ease;
+	width: 84px;
+	height: 97px;
+	transition: scale 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
 }
-.fuclash-plate-label {
+.fuclash-hex {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 65%, transparent)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
+}
+.fuclash-plate-value {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font: 700 44px/1 "Signika", "Noto Sans Thai", system-ui, sans-serif;
+	color: #fff;
+	text-shadow: 0 0 10px var(--c), 0 0 2px #fff;
+	transition: filter 0.1s linear;
+}
+.fuclash-plate[data-len="3"] .fuclash-plate-value {
+	font-size: 34px;
+}
+.fuclash-plate.is-pending .fuclash-plate-value {
+	opacity: 0.45;
+	text-shadow: none;
+}
+/* vertical light streak behind the number while it rolls */
+.fuclash-beam {
+	position: absolute;
+	left: 50%;
+	top: 14%;
+	bottom: 14%;
+	width: 14px;
+	translate: -50% 0;
+	background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.95) 25%, rgba(255, 255, 255, 0.95) 75%, transparent);
+	filter: blur(5px);
+	opacity: 0;
+	transition: opacity 0.15s ease;
+}
+.fuclash-plate.is-rolling .fuclash-beam {
+	opacity: 0.6;
+}
+.fuclash-plate.is-rolling .fuclash-plate-value {
+	filter: blur(2.2px);
+	transform: scaleY(1.45);
+	opacity: 0.92;
+}
+.fuclash-plate-label,
+.fuclash-plate-tag {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	font-family: "Cormorant Garamond", "Noto Serif Thai", Georgia, serif;
 	font-size: 10px;
 	letter-spacing: 0.28em;
 	text-transform: uppercase;
-	color: color-mix(in srgb, var(--c) 80%, #fff);
 }
-.fuclash-plate-value {
-	font-size: 34px;
-	line-height: 1;
-	font-weight: 600;
-	text-shadow: 0 0 10px var(--c);
+.fuclash-plate-label {
+	top: 100%;
+	margin-top: 3px;
+	color: color-mix(in srgb, var(--c) 75%, #fff);
+	text-shadow: 0 1px 3px #000;
 }
 .fuclash-plate-tag {
-	margin-top: 2px;
-	font-size: 10px;
-	letter-spacing: 0.22em;
-	text-transform: uppercase;
+	top: calc(100% + 17px);
 	color: #ffe6a8;
+	text-shadow: 0 1px 3px #000;
 }
 .fuclash-plate.is-winner {
-	scale: 1.28;
-	box-shadow: 0 0 26px var(--c), 0 0 8px #fff, 0 4px 14px rgba(0, 0, 0, 0.5);
+	scale: 1.22;
+	filter: brightness(1.2);
+}
+.fuclash-plate.is-winner .fuclash-hex {
+	filter: drop-shadow(0 0 16px var(--c)) drop-shadow(0 0 5px #fff6c8) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
 }
 .fuclash-plate.is-loser {
 	scale: 0.88;
-	opacity: 0.6;
+	opacity: 0.65;
 	filter: grayscale(0.6) brightness(0.8);
 }
 

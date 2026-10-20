@@ -13,6 +13,12 @@ Everything is visual. Token documents are never moved: the real tokens are hidde
 
 Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and check *Module Settings* → FU Clash.
 
+## What you see
+
+1. Two hexagonal gold plates (black inside, amber dot-matrix, like the reference art) float over the fighters, showing `?`.
+2. The fighters dash into each other and lock together in the middle. The numbers **roll** (random numbers with a vertical light streak) and settle one after the other: attacker's Accuracy first, then the defender's Defense.
+3. Only then the win/lose animation plays: the winner's plate grows and glows, the loser's dims, the winner shoves the loser back to their original spot and strikes.
+
 ## Try it without rolling
 
 Select the attacker, target one defender, then run this as a macro:

@@ -173,21 +173,24 @@ export class ClashRunner {
 		frame();
 
 		try {
-			this.overlay.addPlate({
+			// both plates start as "?" and only reveal their numbers when the fighters lock together
+			const plateA = this.overlay.addPlate({
 				key: 'A',
 				color: sA.color,
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
-				value: p.atkValue,
+				value: '?',
 				tag: p.critical ? game.i18n.localize('FU_CLASH.Critical') : p.fumble ? game.i18n.localize('FU_CLASH.Fumble') : '',
 				world: () => ({ x: sA.pos.x, y: sA.pos.y - sA.size / 2 - 6 }),
 			});
-			this.overlay.addPlate({
+			const plateD = this.overlay.addPlate({
 				key: 'D',
 				color: sD.color,
 				label: p.defKey === 'mdef' ? 'M.DEF' : 'DEF',
-				value: p.defValue,
+				value: '?',
 				world: () => ({ x: sD.pos.x, y: sD.pos.y - sD.size / 2 - 6 }),
 			});
+			// while they run into each other the plates slide apart so both stay readable side by side
+			const spread = 48 * (plan.u.x >= 0 ? 1 : -1);
 
 			await Promise.all([this.#zoomTo(plan.mid), this.wait(320)]);
 
@@ -208,6 +211,8 @@ export class ClashRunner {
 				(t) => {
 					this.#moveTo(sA, plan.windA, plan.contactA, t);
 					this.#moveTo(sD, plan.windD, plan.contactD, t);
+					plateA.dx = -spread * t;
+					plateD.dx = spread * t;
 					if (n++ % 3 === 0) {
 						this.#ghost(sA);
 						this.#ghost(sD);
@@ -217,8 +222,27 @@ export class ClashRunner {
 			);
 			if (this.aborted) return;
 
-			// 3) impact
+			// 3) collision: the two lock together and tremble while the numbers roll
 			const spot = { x: (plan.contactA.x + plan.contactD.x) / 2, y: (plan.contactA.y + plan.contactD.y) / 2 };
+			this.overlay.burst(spot, { power: 0.5, color: 0xffffff });
+			this.overlay.shake(0.45);
+			const rollMs = p.critical ? 1100 : 900;
+			const tremble = canvas.grid.size * 0.025;
+			const lockMs = rollMs + 300;
+			await Promise.all([
+				this.overlay.roll('A', p.atkValue, rollMs), // the attacker's number settles first,
+				this.overlay.roll('D', p.defValue, rollMs + 250), // then the defender's
+				this.tween(lockMs, (t) => {
+					const j = tremble * (1 - t * 0.6);
+					this.#place(sA, plan.contactA.x + (Math.random() * 2 - 1) * j, plan.contactA.y + (Math.random() * 2 - 1) * j);
+					this.#place(sD, plan.contactD.x + (Math.random() * 2 - 1) * j, plan.contactD.y + (Math.random() * 2 - 1) * j);
+				}),
+			]);
+			this.#place(sA, plan.contactA.x, plan.contactA.y);
+			this.#place(sD, plan.contactD.x, plan.contactD.y);
+			if (this.aborted) return;
+
+			// 4) numbers settled: reveal the winner with the big impact
 			this.overlay.flash(power);
 			this.overlay.burst(spot, { power, color: W.color });
 			this.overlay.shake(power);
