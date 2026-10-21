@@ -63,15 +63,15 @@ const hv = (k, i) => [50 + (HEX[i][0] - 50) * k, 57.735 + (HEX[i][1] - 57.735) *
 /**
  * Pointy-top hexagon plate in Prismatic Reflections: allies get a compass star, flowers and leaves; enemies get
  * crimson thorn shards and no flowers; everyone else gets the star and a prism crystal. The frame comes in styles:
- *  - crystal: a cut-gem frame, every facet a different pastel (default)
+ *  - crystal: a cut-gem frame, every facet a different pastel
  *  - pearl:   a pearl-white frame with a pastel edge
- *  - aurora:  a thin prism hairline around frosted night-sky glass
+ *  - aurora:  a thin prism hairline around frosted night-sky glass (default)
  *  - gold:    the original gold bevel with a black dot-matrix interior
  * @param {string} id unique id prefix for the gradients
  * @param {'ally'|'enemy'|'other'} theme
  * @param {'crystal'|'pearl'|'aurora'|'gold'} style
  */
-export const hexSvg = (id, theme = 'other', style = 'crystal') => {
+export const hexSvg = (id, theme = 'other', style = 'aurora') => {
 	const enemy = theme === 'enemy';
 	const edge = (enemy ? ['#ff9aa8', '#d9304f', '#ffb6a0', '#a3213f'] : PRISM)
 		.map((c, i, arr) => `<stop offset="${(i / (arr.length - 1)).toFixed(2)}" stop-color="${c}"/>`)
@@ -196,7 +196,7 @@ export class ClashOverlay {
 	 * @param {{key:string, color:number, label:string, value?:number|string, tag?:string, theme?:'ally'|'enemy'|'other', world:()=>{x:number,y:number}}} o
 	 * @returns the plate record; set `dx` (CSS px) to shift it sideways
 	 */
-	addPlate({ key, color, label, value, tag, world, theme = 'other', style = 'crystal' }) {
+	addPlate({ key, color, label, value, tag, world, theme = 'other', style = 'aurora' }) {
 		const node = el('div', 'fuclash-plate', this.root);
 		node.style.setProperty('--c', css(color));
 		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`, theme, style));

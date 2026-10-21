@@ -23,9 +23,9 @@ Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and ch
 
 *Module Settings* → FU Clash → **Number plate frame** (world setting) picks the look of the hexagon:
 
-- **Crystal** (default): cut gem with six pastel facets (blue, periwinkle, peach, mint, pink) on a navy-glass interior.
+- **Crystal**: cut gem with six pastel facets (blue, periwinkle, peach, mint, pink) on a navy-glass interior.
 - **Pearl**: pearl-white frame with a prism edge.
-- **Aurora**: a thin prism hairline around frosted navy glass.
+- **Aurora** (default): a thin prism hairline around frosted navy glass.
 - **Gold**: the original gold bevel with a black dot-matrix interior.
 
 Allies get cool facets, enemies crimson ones, in every style.
@@ -78,7 +78,7 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
-## Known limits (v0.5.0)
+## Known limits (v0.5.1)
 
 - 1-vs-1 only: attacks with several targets do not clash.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.

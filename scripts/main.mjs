@@ -31,7 +31,7 @@ Hooks.once('init', () => {
 	reg('plateStyle', {
 		scope: 'world',
 		type: String,
-		default: 'crystal',
+		default: 'aurora',
 		choices: {
 			crystal: 'FU_CLASH.Settings.plateStyle.crystal',
 			pearl: 'FU_CLASH.Settings.plateStyle.pearl',
