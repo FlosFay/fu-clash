@@ -28,6 +28,17 @@ Hooks.once('init', () => {
 			stretch: 'FU_CLASH.Settings.strikeMode.stretch',
 		},
 	});
+	reg('plateStyle', {
+		scope: 'world',
+		type: String,
+		default: 'crystal',
+		choices: {
+			crystal: 'FU_CLASH.Settings.plateStyle.crystal',
+			pearl: 'FU_CLASH.Settings.plateStyle.pearl',
+			aurora: 'FU_CLASH.Settings.plateStyle.aurora',
+			gold: 'FU_CLASH.Settings.plateStyle.gold',
+		},
+	});
 	reg('shake', { scope: 'client', type: Boolean, default: true });
 	reg('zoom', { scope: 'client', type: Boolean, default: true });
 });

@@ -24,5 +24,11 @@
   "FU_CLASH.Settings.strikeMode.Hint": "บนเป้าหมาย: เล่นที่ฝั่งผู้แพ้ ยืดจากผู้ชนะ: เล่นจากผู้ชนะไปหาผู้แพ้ (เหมาะกับเอฟเฟกต์แบบกระสุนหรือลำแสง)",
   "FU_CLASH.Settings.strikeMode.onTarget": "บนเป้าหมาย",
   "FU_CLASH.Settings.strikeMode.stretch": "ยืดจากผู้ชนะไปหาผู้แพ้",
-  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: ไม่พบเอฟเฟกต์ \"{path}\" ใน Sequencer Database จึงใช้รอยฟันในตัวแทน"
+  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: ไม่พบเอฟเฟกต์ \"{path}\" ใน Sequencer Database จึงใช้รอยฟันในตัวแทน",
+  "FU_CLASH.Settings.plateStyle.Name": "กรอบแผ่นตัวเลข",
+  "FU_CLASH.Settings.plateStyle.Hint": "สีและวัสดุของกรอบหกเหลี่ยมรอบตัวเลข",
+  "FU_CLASH.Settings.plateStyle.crystal": "คริสตัล (อัญมณีเจียระไน หน้าตัดพาสเทล)",
+  "FU_CLASH.Settings.plateStyle.pearl": "ไข่มุก (กรอบขาวมุก)",
+  "FU_CLASH.Settings.plateStyle.aurora": "ออโรรา (เส้นปริซึมบาง กระจกฝ้า)",
+  "FU_CLASH.Settings.plateStyle.gold": "ทอง (กรอบทองแบบเดิม)"
 }

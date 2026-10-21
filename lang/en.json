@@ -24,5 +24,11 @@
   "FU_CLASH.Settings.strikeMode.Hint": "On the target: plays on the loser. Stretch: plays from the winner to the loser (projectile or beam style effects).",
   "FU_CLASH.Settings.strikeMode.onTarget": "On the target",
   "FU_CLASH.Settings.strikeMode.stretch": "Stretch from winner to loser",
-  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: the Sequencer database has no effect called \"{path}\". Using the built-in slash instead."
+  "FU_CLASH.Sequencer.UnknownPath": "FU Clash: the Sequencer database has no effect called \"{path}\". Using the built-in slash instead.",
+  "FU_CLASH.Settings.plateStyle.Name": "Number plate frame",
+  "FU_CLASH.Settings.plateStyle.Hint": "Colour and material of the hexagon frame around the numbers.",
+  "FU_CLASH.Settings.plateStyle.crystal": "Crystal (cut gem, pastel facets)",
+  "FU_CLASH.Settings.plateStyle.pearl": "Pearl (pearl-white frame)",
+  "FU_CLASH.Settings.plateStyle.aurora": "Aurora (thin prism line, frosted glass)",
+  "FU_CLASH.Settings.plateStyle.gold": "Gold (original gold bevel)"
 }

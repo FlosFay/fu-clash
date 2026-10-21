@@ -182,6 +182,7 @@ export class ClashRunner {
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
 				value: '?',
 				theme: sA.theme,
+				style: setting('plateStyle'),
 				tag: p.critical ? game.i18n.localize('FU_CLASH.Critical') : p.fumble ? game.i18n.localize('FU_CLASH.Fumble') : '',
 				world: () => ({ x: sA.pos.x, y: sA.pos.y - sA.size / 2 - 6 }),
 			});
@@ -191,6 +192,7 @@ export class ClashRunner {
 				label: p.defKey === 'mdef' ? 'M.DEF' : 'DEF',
 				value: '?',
 				theme: sD.theme,
+				style: setting('plateStyle'),
 				world: () => ({ x: sD.pos.x, y: sD.pos.y - sD.size / 2 - 6 }),
 			});
 			// while they run into each other the plates slide apart so both stay readable side by side

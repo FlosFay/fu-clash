@@ -49,14 +49,29 @@ const star4 = (x, y, s, fill, cls = '') =>
 	// the translate lives on a wrapper <g> so the CSS twinkle animation on the path cannot override it
 	`<g transform="translate(${x} ${y})"><path class="${cls}" d="M0 ${-11 * s} L${2.3 * s} ${-2.3 * s} L${11 * s} 0 L${2.3 * s} ${2.3 * s} L0 ${11 * s} L${-2.3 * s} ${2.3 * s} L${-11 * s} 0 L${-2.3 * s} ${-2.3 * s}Z" fill="${fill}"/></g>`;
 
+/** frame facet colours for the "crystal" style */
+const FACETS = {
+	cool: ['#dfeaff', '#c3a6ff', '#ffe0cc', '#c8f7e4', '#ffc9e2', '#a9ccff'],
+	crimson: ['#ffc4b0', '#e8405f', '#ffa3b0', '#b32a49', '#ff7d97', '#8c1a35'],
+};
+
+export const PLATE_STYLES = ['crystal', 'pearl', 'aurora', 'gold'];
+
+/** point i of the hexagon scaled by k around its centre, as [x, y] */
+const hv = (k, i) => [50 + (HEX[i][0] - 50) * k, 57.735 + (HEX[i][1] - 57.735) * k];
+
 /**
- * Pointy-top hexagon plate: gold frame + black interior with a faint dot-matrix (like the reference art), dressed
- * in Prismatic Reflections: allies get a compass star, flowers and leaves; enemies get crimson thorn shards and no
- * flowers; everyone else gets the star and a prism crystal.
+ * Pointy-top hexagon plate in Prismatic Reflections: allies get a compass star, flowers and leaves; enemies get
+ * crimson thorn shards and no flowers; everyone else gets the star and a prism crystal. The frame comes in styles:
+ *  - crystal: a cut-gem frame, every facet a different pastel (default)
+ *  - pearl:   a pearl-white frame with a pastel edge
+ *  - aurora:  a thin prism hairline around frosted night-sky glass
+ *  - gold:    the original gold bevel with a black dot-matrix interior
  * @param {string} id unique id prefix for the gradients
  * @param {'ally'|'enemy'|'other'} theme
+ * @param {'crystal'|'pearl'|'aurora'|'gold'} style
  */
-const hexSvg = (id, theme = 'other') => {
+export const hexSvg = (id, theme = 'other', style = 'crystal') => {
 	const enemy = theme === 'enemy';
 	const edge = (enemy ? ['#ff9aa8', '#d9304f', '#ffb6a0', '#a3213f'] : PRISM)
 		.map((c, i, arr) => `<stop offset="${(i / (arr.length - 1)).toFixed(2)}" stop-color="${c}"/>`)
@@ -81,21 +96,42 @@ const hexSvg = (id, theme = 'other') => {
 		orn += star4(50, -6, 1, `url(#${id}-pearl)`, 'fuclash-star');
 		orn += `<path d="M50 112 L55 118 L50 125 L45 118Z" fill="url(#${id}-pearl)" stroke="#fff" stroke-width=".4"/>`;
 	}
+
 	const dotA = enemy ? '#ff8a9c' : '#9ec5ff';
 	const dotB = enemy ? '#ffb6a0' : '#ffc9a8';
+	const poly = (k, attrs) => `<polygon points="${hexPoints(k)}" ${attrs}/>`;
+	const night = `<radialGradient id="${id}-n" cx=".5" cy=".38" r=".8"><stop offset="0" stop-color="${enemy ? '#4a1536' : '#262f7a'}"/><stop offset=".6" stop-color="${enemy ? '#210a20' : '#0f1440'}"/><stop offset="1" stop-color="${enemy ? '#12060f' : '#070a22'}"/></radialGradient>`;
+	const sparkle = `<pattern id="${id}-s" width="14" height="11" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".6" fill="#fff" opacity=".6"/><circle cx="10" cy="8" r=".5" fill="${dotA}" opacity=".7"/></pattern>`;
+	const common = `<linearGradient id="${id}-e" x1="0" y1="0" x2="1" y2="1">${edge}</linearGradient>
+<linearGradient id="${id}-pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d9e6ff"/><stop offset="1" stop-color="#ffd9ec"/></linearGradient>`;
+
+	let defs = common;
+	let body;
+	if (style === 'gold') {
+		defs += `<linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".35" stop-color="#d8a936"/><stop offset=".7" stop-color="#8a6416"/><stop offset="1" stop-color="#f3d56e"/></linearGradient>
+<pattern id="${id}-p" width="10" height="7" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="3.5" r=".7" fill="${dotA}"/><circle cx="7.5" cy="1" r=".6" fill="${dotB}"/></pattern>`;
+		body = poly(1, `fill="url(#${id}-g)"`) + poly(1, `fill="none" stroke="url(#${id}-e)" stroke-width="1.2"`) + poly(0.9, 'fill="#14100a"') + poly(0.86, 'fill="#050816"') + poly(0.86, `fill="url(#${id}-p)" opacity=".42"`) + poly(0.8, `fill="none" stroke="url(#${id}-e)" stroke-opacity=".7" stroke-width=".6"`);
+	} else if (style === 'pearl') {
+		const pearl = enemy ? ['#fff6f6', '#ffc9d2', '#ffe3d6', '#ffffff'] : ['#ffffff', '#d3dcff', '#f5e6ff', '#ffffff'];
+		defs += `<linearGradient id="${id}-f" x1="0" y1="0" x2="1" y2="1">${pearl.map((c, i) => `<stop offset="${(i / 3).toFixed(2)}" stop-color="${c}"/>`).join('')}</linearGradient>${night}${sparkle}`;
+		body = poly(1, `fill="url(#${id}-f)"`) + poly(1, `fill="none" stroke="url(#${id}-e)" stroke-width="1.5"`) + poly(0.89, `fill="url(#${id}-n)"`) + poly(0.89, `fill="url(#${id}-s)"`) + poly(0.89, 'fill="none" stroke="#fff" stroke-opacity=".7" stroke-width=".5"');
+	} else if (style === 'aurora') {
+		defs += `${night}${sparkle}<radialGradient id="${id}-gl" cx=".5" cy="1" r=".9"><stop offset="0" stop-color="${enemy ? '#ff6b8b' : '#9ec5ff'}" stop-opacity=".55"/><stop offset="1" stop-color="${enemy ? '#ff6b8b' : '#9ec5ff'}" stop-opacity="0"/></radialGradient>`;
+		body = poly(0.97, `fill="url(#${id}-n)" fill-opacity=".9"`) + poly(0.97, `fill="url(#${id}-gl)"`) + poly(0.97, `fill="url(#${id}-s)"`) + poly(0.97, `fill="none" stroke="url(#${id}-e)" stroke-width="2.4"`) + poly(0.89, `fill="none" stroke="url(#${id}-e)" stroke-opacity=".5" stroke-width=".5"`);
+	} else {
+		// crystal: six facets between the outer and inner outline, each a different pastel
+		const cols = enemy ? FACETS.crimson : FACETS.cool;
+		defs += `${night}${sparkle}<linearGradient id="${id}-sh" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>`;
+		const facets = HEX.map((_, i) => {
+			const j = (i + 1) % 6;
+			const pts = [hv(1, i), hv(1, j), hv(0.88, j), hv(0.88, i)].map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' ');
+			return `<polygon points="${pts}" fill="${cols[i]}"/><polygon points="${pts}" fill="url(#${id}-sh)" stroke="#fff" stroke-opacity=".75" stroke-width=".4"/>`;
+		}).join('');
+		body = facets + poly(0.88, `fill="url(#${id}-n)"`) + poly(0.88, `fill="url(#${id}-s)"`) + poly(0.88, 'fill="none" stroke="#fff" stroke-opacity=".8" stroke-width=".6"') + poly(0.82, `fill="none" stroke="url(#${id}-e)" stroke-opacity=".55" stroke-width=".5"`);
+	}
 	return `<svg class="fuclash-hex" viewBox="0 0 100 115.47" aria-hidden="true">
-<defs>
-<linearGradient id="${id}-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset=".35" stop-color="#d8a936"/><stop offset=".7" stop-color="#8a6416"/><stop offset="1" stop-color="#f3d56e"/></linearGradient>
-<linearGradient id="${id}-e" x1="0" y1="0" x2="1" y2="1">${edge}</linearGradient>
-<linearGradient id="${id}-pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d9e6ff"/><stop offset="1" stop-color="#ffd9ec"/></linearGradient>
-<pattern id="${id}-p" width="10" height="7" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="3.5" r=".7" fill="${dotA}"/><circle cx="7.5" cy="1" r=".6" fill="${dotB}"/></pattern>
-</defs>
-<polygon points="${hexPoints(1)}" fill="url(#${id}-g)"/>
-<polygon points="${hexPoints(1)}" fill="none" stroke="url(#${id}-e)" stroke-width="1.2"/>
-<polygon points="${hexPoints(0.9)}" fill="#14100a"/>
-<polygon points="${hexPoints(0.86)}" fill="#050816"/>
-<polygon points="${hexPoints(0.86)}" fill="url(#${id}-p)" opacity=".42"/>
-<polygon points="${hexPoints(0.8)}" fill="none" stroke="url(#${id}-e)" stroke-opacity=".7" stroke-width=".6"/>
+<defs>${defs}</defs>
+${body}
 ${orn}
 </svg>`;
 };
@@ -160,10 +196,10 @@ export class ClashOverlay {
 	 * @param {{key:string, color:number, label:string, value?:number|string, tag?:string, theme?:'ally'|'enemy'|'other', world:()=>{x:number,y:number}}} o
 	 * @returns the plate record; set `dx` (CSS px) to shift it sideways
 	 */
-	addPlate({ key, color, label, value, tag, world, theme = 'other' }) {
+	addPlate({ key, color, label, value, tag, world, theme = 'other', style = 'crystal' }) {
 		const node = el('div', 'fuclash-plate', this.root);
 		node.style.setProperty('--c', css(color));
-		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`, theme));
+		node.insertAdjacentHTML('afterbegin', hexSvg(`fuclash-hex-${++plateCount}`, theme, style));
 		el('span', 'fuclash-beam', node);
 		const out = el('span', 'fuclash-plate-value', node);
 		out.textContent = String(value ?? '?');

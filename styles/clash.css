@@ -101,13 +101,13 @@
 }
 .fuclash-plate-label {
 	top: 100%;
-	margin-top: 3px;
+	margin-top: 7px;
 	color: color-mix(in srgb, var(--c) 75%, #fff);
 	text-shadow: 0 1px 3px #000;
 }
 .fuclash-plate-tag {
-	top: calc(100% + 17px);
-	color: #ffe6a8;
+	top: calc(100% + 21px);
+	color: #ffd9c4;
 	text-shadow: 0 1px 3px #000;
 }
 .fuclash-plate.is-winner {
@@ -115,7 +115,7 @@
 	filter: brightness(1.2);
 }
 .fuclash-plate.is-winner .fuclash-hex {
-	filter: drop-shadow(0 0 16px var(--c)) drop-shadow(0 0 5px #fff6c8) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
+	filter: drop-shadow(0 0 16px var(--c)) drop-shadow(0 0 5px #f4f1ff) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
 }
 .fuclash-plate.is-loser {
 	scale: 0.88;
