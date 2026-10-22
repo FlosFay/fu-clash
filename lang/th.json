@@ -30,5 +30,13 @@
   "FU_CLASH.Settings.plateStyle.crystal": "คริสตัล (อัญมณีเจียระไน หน้าตัดพาสเทล)",
   "FU_CLASH.Settings.plateStyle.pearl": "ไข่มุก (กรอบขาวมุก)",
   "FU_CLASH.Settings.plateStyle.aurora": "ออโรรา (เส้นปริซึมบาง กระจกฝ้า)",
-  "FU_CLASH.Settings.plateStyle.gold": "ทอง (กรอบทองแบบเดิม)"
+  "FU_CLASH.Settings.plateStyle.gold": "ทอง (กรอบทองแบบเดิม)",
+  "FU_CLASH.Settings.rangedStyle.Name": "ปะทะแบบพิเศษสำหรับการโจมตีระยะไกล",
+  "FU_CLASH.Settings.rangedStyle.Hint": "อาวุธระยะไกล (ธนู ปืน ของขว้าง) และ Magic Check จะไม่พุ่งเข้าชน แต่ปล่อยกระสุนพุ่งไป และตัวเลขจะสุ่มตรงจุดที่กระสุนปะทะการป้องกัน ปิดเพื่อให้ทุกการโจมตีเป็นการปะทะระยะประชิด",
+  "FU_CLASH.Test.Kind": "โจมตีแบบไหน",
+  "FU_CLASH.Test.Melee": "ระยะประชิด",
+  "FU_CLASH.Test.Arrow": "ธนู",
+  "FU_CLASH.Test.Bullet": "ปืน",
+  "FU_CLASH.Test.Thrown": "ของขว้าง",
+  "FU_CLASH.Test.Magic": "เวทมนตร์"
 }

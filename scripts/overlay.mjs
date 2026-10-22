@@ -136,11 +136,38 @@ ${orn}
 </svg>`;
 };
 
+
+export const PROJECTILES = ['arrow', 'bullet', 'thrown', 'magic'];
+
+/**
+ * Prismatic projectile artwork, drawn pointing right (+x) and centred on (0,0), viewBox -60 -20 120 40.
+ * Allies fly cool light, enemies crimson; the fletching / sparkles keep the pastel prism colours.
+ */
+export const projectileSvg = (id, kind = 'arrow', theme = 'other', color = '#ffffff') => {
+	const pal = theme === 'enemy' ? THORN : PRISM;
+	const g = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="-44" y1="0" x2="34" y2="0"><stop offset="0" stop-color="${color}" stop-opacity="0"/><stop offset=".55" stop-color="${color}"/><stop offset="1" stop-color="#fff"/></linearGradient>`;
+	let body = '';
+	if (kind === 'bullet') {
+		body = `<rect x="-16" y="-4" width="40" height="8" rx="4" fill="url(#${id}-g)"/><rect x="-4" y="-1.8" width="26" height="3.6" rx="1.8" fill="#fff"/><circle cx="24" cy="0" r="5" fill="#fff" fill-opacity=".85"/>`;
+	} else if (kind === 'thrown') {
+		const star = 'M0 -17 L4.6 -4.6 L17 0 L4.6 4.6 L0 17 L-4.6 4.6 L-17 0 L-4.6 -4.6Z';
+		body = `<g transform="translate(0 0)"><g class="fuclash-spin"><path d="${star}" fill="url(#${id}-g)" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><circle r="4.2" fill="#10163a" stroke="#fff" stroke-width="1"/></g></g>`;
+	} else if (kind === 'magic') {
+		const dots = pal.slice(0, 5).map((c, i) => `<circle cx="${(15 * Math.cos((i * 2 * Math.PI) / 5)).toFixed(2)}" cy="${(15 * Math.sin((i * 2 * Math.PI) / 5)).toFixed(2)}" r="2.6" fill="${c}"/>`).join('');
+		body = `<radialGradient id="${id}-o"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="${color}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient><circle r="17" fill="url(#${id}-o)"/><g class="fuclash-spin">${dots}</g>${star4(0, 0, 0.9, '#fff')}`;
+	} else {
+		// arrow: shaft, head, and two fletching feathers in prism colours
+		body = `<path d="M-44 0 H30" stroke="url(#${id}-g)" stroke-width="2.6" stroke-linecap="round"/><path d="M34 0 L19 -6.5 L23 0 L19 6.5Z" fill="#fff" stroke="${color}" stroke-width="1"/><path d="M-44 0 L-52 -6 L-38 -1.6Z" fill="${pal[1]}"/><path d="M-44 0 L-52 6 L-38 1.6Z" fill="${pal[2]}"/><path d="M-36 0 L-43 -5 L-31 -1.4Z" fill="${pal[0]}"/><path d="M-36 0 L-43 5 L-31 1.4Z" fill="${pal[3]}"/>`;
+	}
+	return `<svg class="fuclash-proj-svg" viewBox="-60 -20 120 40" overflow="visible" aria-hidden="true"><defs>${g}</defs>${body}</svg>`;
+};
+
 export class ClashOverlay {
 	/** @param {{k:number}} opts k = time multiplier (1 / speed) */
 	constructor({ k = 1 } = {}) {
 		this.k = k;
 		this.plates = [];
+		this.projectiles = [];
 		this.dead = false;
 		this.root = el('div', 'fuclash-root');
 		this.dim = el('div', 'fuclash-dim', this.root);
@@ -293,6 +320,76 @@ export class ClashOverlay {
 		});
 	}
 
+	/* ------------------------------------------------------------------ */
+	/* projectiles (ranged attacks)                                        */
+	/* ------------------------------------------------------------------ */
+
+	/**
+	 * A projectile that follows a world position. Move it by assigning `rec.pos`; point it with `rec.angle`
+	 * (degrees, 0 = right) and show its light trail with `rec.trail` (0..1).
+	 */
+	addProjectile({ kind = 'arrow', color = 0xffffff, theme = 'other', pos, angle = 0 }) {
+		const node = el('div', 'fuclash-proj', this.root);
+		node.style.setProperty('--c', css(color));
+		node.style.setProperty('--w', `${(this.#base * 1.35).toFixed(1)}px`);
+		el('span', 'fuclash-proj-trail', node);
+		node.insertAdjacentHTML('beforeend', projectileSvg(`fuclash-pj-${++plateCount}`, kind, theme, css(color)));
+		const rec = { node, pos: { ...pos }, angle, trail: 0, kind, theme, color };
+		this.projectiles.push(rec);
+		this.update();
+		node.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1 }], { duration: 120 * this.k, fill: 'both', easing: 'ease-out' });
+		return rec;
+	}
+
+	removeProjectile(rec) {
+		this.projectiles = this.projectiles.filter((x) => x !== rec);
+		rec.node.remove();
+	}
+
+	/** the projectile breaks into prism shards (a parried / dodged shot) */
+	shatterProjectile(rec, { power = 0.8 } = {}) {
+		this.burst(rec.pos, { power, color: rec.color, theme: rec.theme });
+		this.removeProjectile(rec);
+	}
+
+	/** quick cone of light at the shooter's side when a shot is released */
+	muzzle(world, angle = 0, { color = 0xffffff, size = 1 } = {}) {
+		const { x, y } = this.toScreen(world);
+		const node = el('div', 'fuclash-muzzle', this.root);
+		node.style.setProperty('--c', css(color));
+		node.style.left = `${x}px`;
+		node.style.top = `${y}px`;
+		node.style.width = `${this.#base * 0.9 * size}px`;
+		const h = this.#base * 0.42 * size;
+		node.style.height = `${h}px`;
+		node.style.marginTop = `${-h / 2}px`; // the rotation origin is the middle of the left edge
+		return animateAndRemove(
+			node,
+			[
+				{ transform: `rotate(${angle}deg) scaleX(.1)`, opacity: 1 },
+				{ transform: `rotate(${angle}deg) scaleX(1)`, opacity: 0.9, offset: 0.35 },
+				{ transform: `rotate(${angle}deg) scaleX(1.15)`, opacity: 0 },
+			],
+			260 * this.k,
+		);
+	}
+
+	/** a single expanding ring (used as the guard flash where a shot meets the defence) */
+	ring(world, { size = 1, color = 0xffffff } = {}) {
+		const { x, y } = this.toScreen(world);
+		const node = el('div', 'fuclash-ring', this.root);
+		node.style.borderColor = css(color);
+		place(node, x, y, this.#base * 1.1 * size);
+		return animateAndRemove(
+			node,
+			[
+				{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 0.95 },
+				{ transform: 'translate(-50%,-50%) scale(1.3)', opacity: 0 },
+			],
+			480 * this.k,
+		);
+	}
+
 	setWinner(winnerKey) {
 		for (const p of this.plates) {
 			p.node.classList.toggle('is-winner', p.key === winnerKey);
@@ -306,6 +403,13 @@ export class ClashOverlay {
 			const pt = this.toScreen(p.world());
 			p.node.style.left = `${pt.x + p.dx}px`;
 			p.node.style.top = `${pt.y}px`;
+		}
+		for (const pj of this.projectiles) {
+			const pt = this.toScreen(pj.pos);
+			pj.node.style.left = `${pt.x}px`;
+			pj.node.style.top = `${pt.y}px`;
+			pj.node.style.transform = `rotate(${pj.angle}deg)`;
+			pj.node.style.setProperty('--trail', String(pj.trail));
 		}
 	}
 

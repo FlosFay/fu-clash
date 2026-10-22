@@ -19,6 +19,17 @@ Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and ch
 2. The fighters dash into each other and lock together in the middle. The numbers **roll** (random numbers with a vertical light streak) and settle one after the other: attacker's Accuracy first, then the defender's Defense.
 3. Only then the win/lose animation plays: the winner's plate grows and glows, the loser's dims, the winner shoves the loser back to their original spot and strikes.
 
+## Ranged attacks (v0.6.0)
+
+Ranged weapons (the weapon's *type* is `ranged`) and Magic Checks do not rush in. The attacker draws back and looses a projectile that stops where it meets the defence; the numbers roll there, then:
+
+- **Hit**: the shot breaks through into the defender, who is knocked back and returns; the strike effect (built-in slash, JB2A, or your hook) plays on the defender.
+- **Miss**: the shot shatters on the guard with a parry slash and the attacker flinches back.
+
+The projectile follows the weapon category: **bow / crossbow / other** → prism arrow, **firearm** → bullet with a muzzle flash, **thrown** → spinning blade, **arcane / spells** → orb. Allies fly cool light, enemies crimson. Items whose type is empty or `melee` use the normal rush-in clash. Turn the whole thing off with *Different clash for ranged attacks* (every attack is then a melee clash).
+
+For the custom hook `fu-clash.attackAnimation`, `ctx.ranged` and `ctx.projectile` tell you which one is playing; the hook only fires on a ranged Hit (a ranged Miss has no counter-strike).
+
 ## Plate frame
 
 *Module Settings* → FU Clash → **Number plate frame** (world setting) picks the look of the hexagon:
@@ -78,8 +89,9 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
-## Known limits (v0.5.1)
+## Known limits (v0.6.0)
 
+- Ranged detection reads the attack's item; attacks with no item data count as melee.
 - 1-vs-1 only: attacks with several targets do not clash.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.
 - The Sequencer effect is drawn by Foundry under the clash sprites, so a big effect can be partly covered by the fighters. Not yet checked in a live world.

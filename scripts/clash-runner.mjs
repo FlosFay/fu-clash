@@ -195,6 +195,10 @@ export class ClashRunner {
 				style: setting('plateStyle'),
 				world: () => ({ x: sD.pos.x, y: sD.pos.y - sD.size / 2 - 6 }),
 			});
+			if (p.ranged) {
+				await this.#playRanged({ sA, sD, plan, plateA, plateD, hit, W, L, power });
+				return;
+			}
 			// while they run into each other the plates slide apart so both stay readable side by side
 			const spread = 48 * (plan.u.x >= 0 ? 1 : -1);
 
@@ -286,8 +290,165 @@ export class ClashRunner {
 		}
 	}
 
-	async #strike(plan, W, L, hit) {
+	/**
+	 * Ranged attacks (bow, firearm, thrown, magic): nobody rushes in. The attacker draws back and looses a
+	 * projectile that stops where it meets the defence; the numbers roll there. Hit: it carries on into the
+	 * defender, who is knocked back. Miss: it shatters on the guard and the attacker flinches back.
+	 */
+	async #playRanged({ sA, sD, plan, plateA, plateD, hit, W, L, power }) {
+		const grid = canvas.grid.size;
+		const u = plan.u; // unit vector attacker -> defender
+		const angle = (Math.atan2(u.y, u.x) * 180) / Math.PI;
+		const kind = this.p.projectile ?? 'arrow';
+		const A0 = sA.center0;
+		const D0 = sD.center0;
+		const along = (o, d) => ({ x: o.x + u.x * d, y: o.y + u.y * d });
+		const spawn = along(A0, sA.size * 0.55);
+		const front = along(D0, -sD.size * 0.3);
+		const hold = { x: (spawn.x + front.x) / 2, y: (spawn.y + front.y) / 2 };
+		const side = u.x >= 0 ? 1 : -1;
+
+		// plates stay above their owners; when the two are close they slide apart so both numbers stay readable
+		const gap = Math.max(0, 110 - Math.hypot(D0.x - A0.x, D0.y - A0.y) * this.overlay.pxPerWorld) / 2;
+
+		await Promise.all([this.#zoomTo(hold), this.wait(320)]);
+		if (this.aborted) return;
+
+		// 1) draw back
+		const drawn = along(A0, -grid * 0.14);
+		await this.tween(
+			260,
+			(t) => {
+				this.#moveTo(sA, A0, drawn, t);
+				plateA.dx = -side * gap * t;
+				plateD.dx = side * gap * t;
+			},
+			Ease.outCubic,
+		);
+
+		// 2) release: the shooter snaps forward, the projectile flies to the point where it meets the defence
+		const proj = this.overlay.addProjectile({ kind, color: sA.color, theme: sA.theme, pos: spawn, angle });
+		proj.trail = 1;
+		if (kind !== 'magic') this.overlay.muzzle(spawn, angle, { color: sA.color, size: kind === 'bullet' ? 1.15 : 0.6 });
+		await Promise.all([
+			this.tween(150, (t) => this.#moveTo(sA, drawn, A0, t), Ease.outCubic),
+			this.tween(
+				300,
+				(t) => {
+					proj.pos = { x: mix(spawn.x, hold.x, t), y: mix(spawn.y, hold.y, t) };
+				},
+				Ease.outQuart,
+			),
+		]);
+		if (this.aborted) return;
+
+		// 3) the shot hangs where it meets the defence while the numbers roll
+		this.overlay.burst(hold, { power: 0.5, color: 0xffffff });
+		this.overlay.shake(0.4);
+		this.overlay.ring(hold, { color: sD.color });
+		proj.trail = 0.25;
+		const rollMs = this.p.critical ? 1100 : 900;
+		const tremble = grid * 0.03;
+		const lockMs = rollMs + 300;
+		const ringTimer = setTimeout(() => !this.aborted && this.overlay?.ring(hold, { color: sD.color, size: 1.3 }), 450 * this.k);
+		await Promise.all([
+			this.overlay.roll('A', this.p.atkValue, rollMs),
+			this.overlay.roll('D', this.p.defValue, rollMs + 250),
+			this.tween(lockMs, (t) => {
+				const j = tremble * (1 - t * 0.5);
+				proj.pos = { x: hold.x + (Math.random() * 2 - 1) * j, y: hold.y + (Math.random() * 2 - 1) * j };
+				this.#place(sD, D0.x + u.x * j * 0.5, D0.y + u.y * j * 0.5);
+			}),
+		]);
+		clearTimeout(ringTimer);
+		proj.pos = { ...hold };
+		this.#place(sD, D0.x, D0.y);
+		if (this.aborted) return;
+
+		// 4) numbers settled: reveal the winner
+		this.overlay.flash(power);
+		this.overlay.burst(hold, { power, color: W.color, theme: W.theme });
+		this.overlay.shake(power);
+		this.overlay.setWinner(W.id);
+		await this.wait(this.p.critical ? 170 : 110); // hit-stop
+
+		if (hit) {
+			// 5a) the shot breaks through and drives into the defender
+			proj.trail = 1;
+			await this.tween(
+				150,
+				(t) => {
+					proj.pos = { x: mix(hold.x, front.x, t), y: mix(hold.y, front.y, t) };
+				},
+				Ease.inCubic,
+			);
+			this.overlay.removeProjectile(proj);
+			if (this.aborted) return;
+			const away = along(D0, grid * 0.3);
+			const tilt = side * 0.24;
+			const knockback = (async () => {
+				await this.tween(
+					150,
+					(t) => {
+						this.#moveTo(sD, D0, away, t);
+						sD.sprite.rotation = sD.rot0 + tilt * t;
+					},
+					Ease.outCubic,
+				);
+				await this.tween(
+					320,
+					(t) => {
+						this.#moveTo(sD, away, D0, t);
+						sD.sprite.rotation = sD.rot0 + tilt * (1 - t);
+					},
+					Ease.inOutCubic,
+				);
+				sD.sprite.rotation = sD.rot0;
+			})();
+			await Promise.all([this.#strike(plan, W, L, true, true), knockback]);
+		} else {
+			// 5b) the defender turns the shot aside: it shatters on the guard and the attacker flinches back
+			this.overlay.shatterProjectile(proj, { power: 0.9 });
+			this.overlay.slash(hold, { angle: side > 0 ? -50 : 50, color: sD.color });
+			this.overlay.ring(front, { size: 1.2, color: sD.color });
+			this.overlay.shake(0.5);
+			const recoil = along(A0, -grid * 0.3);
+			const tilt = -side * 0.22;
+			sA.sprite.tint = 0xffc8d4;
+			setTimeout(() => !sA.sprite.destroyed && (sA.sprite.tint = 0xffffff), 140 * this.k);
+			await Promise.all([
+				this.tween(
+					110,
+					(t) => this.#moveTo(sD, D0, along(D0, -grid * 0.1), t),
+					Ease.outCubic,
+				).then(() => this.tween(220, (t) => this.#moveTo(sD, along(D0, -grid * 0.1), D0, t), Ease.inOutCubic)),
+				this.tween(
+					240,
+					(t) => {
+						this.#moveTo(sA, A0, recoil, t);
+						sA.sprite.rotation = sA.rot0 + tilt * t;
+					},
+					Ease.outCubic,
+				).then(() =>
+					this.tween(
+						340,
+						(t) => {
+							this.#moveTo(sA, recoil, A0, t);
+							sA.sprite.rotation = sA.rot0 + tilt * (1 - t);
+						},
+						Ease.inOutCubic,
+					),
+				),
+			]);
+			sA.sprite.rotation = sA.rot0;
+		}
+		await this.wait(150);
+	}
+
+	async #strike(plan, W, L, hit, ranged = false) {
 		const ctx = {
+			ranged,
+			projectile: ranged ? this.p.projectile : undefined,
 			outcome: this.p.outcome,
 			hit,
 			critical: !!this.p.critical,
@@ -312,7 +473,7 @@ export class ClashRunner {
 		const dir = plan.dirW;
 		const from = { ...W.pos };
 		const lunge = { x: from.x + dir.x * canvas.grid.size * 0.18, y: from.y + dir.y * canvas.grid.size * 0.18 };
-		await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
+		if (!ranged) await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
 		const fx = this.#sequencerStrike(W, L);
 		if (!fx) {
 			const angle = dir.x >= 0 ? 35 : -35;
@@ -323,7 +484,7 @@ export class ClashRunner {
 		this.overlay.shake(0.5);
 		L.sprite.tint = 0xffc8d4;
 		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);
-		await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
+		if (!ranged) await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
 		if (fx) await Promise.race([fx, new Promise((res) => setTimeout(res, 6000))]);
 		await this.wait(120);
 	}

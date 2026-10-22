@@ -30,5 +30,13 @@
   "FU_CLASH.Settings.plateStyle.crystal": "Crystal (cut gem, pastel facets)",
   "FU_CLASH.Settings.plateStyle.pearl": "Pearl (pearl-white frame)",
   "FU_CLASH.Settings.plateStyle.aurora": "Aurora (thin prism line, frosted glass)",
-  "FU_CLASH.Settings.plateStyle.gold": "Gold (original gold bevel)"
+  "FU_CLASH.Settings.plateStyle.gold": "Gold (original gold bevel)",
+  "FU_CLASH.Settings.rangedStyle.Name": "Different clash for ranged attacks",
+  "FU_CLASH.Settings.rangedStyle.Hint": "Ranged weapons (bows, firearms, thrown) and Magic Checks do not rush in: a projectile flies and the numbers roll where it meets the defence. Turn off to make every attack a melee clash.",
+  "FU_CLASH.Test.Kind": "Which attack?",
+  "FU_CLASH.Test.Melee": "Melee",
+  "FU_CLASH.Test.Arrow": "Arrow",
+  "FU_CLASH.Test.Bullet": "Bullet",
+  "FU_CLASH.Test.Thrown": "Thrown",
+  "FU_CLASH.Test.Magic": "Magic"
 }

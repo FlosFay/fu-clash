@@ -223,13 +223,58 @@
 	box-shadow: 0 0 14px var(--c), 0 0 4px #fff;
 }
 
+/* projectiles: a zero-size anchor at the world position, rotated to the flight direction */
+.fuclash-proj {
+	position: absolute;
+	width: 0;
+	height: 0;
+	filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 2px #fff);
+}
+.fuclash-proj-svg {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: var(--w);
+	height: calc(var(--w) / 3);
+	translate: -50% -50%;
+	overflow: visible;
+}
+.fuclash-proj-trail {
+	position: absolute;
+	right: 4px;
+	top: 0;
+	width: calc(var(--w) * 1.8);
+	height: 7px;
+	translate: 0 -50%;
+	border-radius: 4px;
+	background: linear-gradient(270deg, #fff, var(--c) 35%, transparent);
+	filter: blur(1.5px);
+	opacity: calc(var(--trail, 0) * 0.85);
+}
+.fuclash-spin {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: fuclash-spin 0.45s linear infinite;
+}
+@keyframes fuclash-spin {
+	to { transform: rotate(360deg); }
+}
+.fuclash-muzzle {
+	position: absolute;
+	transform-origin: 0 50%;
+	clip-path: polygon(0 50%, 100% 0, 100% 100%);
+	background: linear-gradient(90deg, #fff, var(--c) 55%, transparent);
+	mix-blend-mode: screen;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.fuclash-streaks,
 	.fuclash-mote {
 		display: none;
 	}
 	.fuclash-plate::after,
-	.fuclash-star {
+	.fuclash-star,
+	.fuclash-spin {
 		animation: none;
 	}
 }

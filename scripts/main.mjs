@@ -39,6 +39,7 @@ Hooks.once('init', () => {
 			gold: 'FU_CLASH.Settings.plateStyle.gold',
 		},
 	});
+	reg('rangedStyle', { scope: 'world', type: Boolean, default: true });
 	reg('shake', { scope: 'client', type: Boolean, default: true });
 	reg('zoom', { scope: 'client', type: Boolean, default: true });
 });
@@ -93,6 +94,23 @@ function onAttack(event) {
 	}
 }
 
+/**
+ * Tells melee from ranged attacks. Weapons carry `system.type` (melee / ranged) and `system.category`
+ * (bow, firearm, thrown, ...); the data models differ slightly (weapon, basic attack, custom weapon), so both the
+ * `{ value }` and the plain string shape are read. Magic Checks fly as an orb. Anything unknown counts as melee.
+ * @returns {{ranged: boolean, projectile?: 'arrow'|'bullet'|'thrown'|'magic'}}
+ */
+export function describeAttack(event, checkType = 'accuracy') {
+	if (checkType === 'magic') return { ranged: true, projectile: 'magic' };
+	const sys = event?._item?.system;
+	const read = (f) => (typeof f === 'string' ? f : f?.value);
+	const type = String(read(sys?.type) ?? '').toLowerCase();
+	if (type !== 'ranged') return { ranged: false };
+	const category = String(read(sys?.category) ?? '').toLowerCase();
+	const projectile = category === 'firearm' ? 'bullet' : category === 'thrown' ? 'thrown' : category === 'arcane' ? 'magic' : 'arrow';
+	return { ranged: true, projectile };
+}
+
 function pickAttacker(event) {
 	const own = canvas.tokens?.controlled.find((t) => t.actor === event.actor);
 	return own ?? event.token ?? event.source?.token ?? null;
@@ -117,8 +135,10 @@ function pickTarget(info) {
  * @param {boolean} [o.critical]
  * @param {boolean} [o.fumble]
  * @param {'accuracy'|'magic'} [o.checkType]
+ * @param {boolean} [o.ranged] true = nobody rushes in: a projectile flies instead
+ * @param {'arrow'|'bullet'|'thrown'|'magic'} [o.projectile] look of the projectile when ranged
  */
-export function clash({ attacker, defender, outcome, atkValue, defValue, defKey = 'def', critical = false, fumble = false, checkType = 'accuracy' }) {
+export function clash({ attacker, defender, outcome, atkValue, defValue, defKey = 'def', critical = false, fumble = false, checkType = 'accuracy', ranged = false, projectile }) {
 	const payload = {
 		attacker: attacker.document.uuid,
 		defender: defender.document.uuid,
@@ -129,6 +149,8 @@ export function clash({ attacker, defender, outcome, atkValue, defValue, defKey 
 		critical,
 		fumble,
 		checkType,
+		ranged: !!ranged,
+		projectile: ranged ? projectile ?? 'arrow' : undefined,
 	};
 	game.socket.emit(SOCKET, { type: 'clash', payload });
 	return ClashRunner.enqueue(payload);
@@ -152,10 +174,25 @@ export async function test() {
 		rejectClose: false,
 	});
 	if (!outcome) return;
+	const kind = await foundry.applications.api.DialogV2.wait({
+		window: { title: game.i18n.localize('FU_CLASH.Test.Title') },
+		content: `<p>${game.i18n.localize('FU_CLASH.Test.Kind')}</p>`,
+		buttons: [
+			{ action: 'melee', label: game.i18n.localize('FU_CLASH.Test.Melee'), default: true },
+			{ action: 'arrow', label: game.i18n.localize('FU_CLASH.Test.Arrow') },
+			{ action: 'bullet', label: game.i18n.localize('FU_CLASH.Test.Bullet') },
+			{ action: 'thrown', label: game.i18n.localize('FU_CLASH.Test.Thrown') },
+			{ action: 'magic', label: game.i18n.localize('FU_CLASH.Test.Magic') },
+		],
+		rejectClose: false,
+	});
+	if (!kind) return;
 	return clash({
 		attacker,
 		defender,
 		outcome,
+		ranged: kind !== 'melee',
+		projectile: kind === 'melee' ? undefined : kind,
 		atkValue: outcome === 'hit' ? 14 : 6,
 		defValue: 10,
 		defKey: 'def',
