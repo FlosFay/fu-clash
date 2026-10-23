@@ -83,6 +83,7 @@ function onAttack(event) {
 		if (attacker.document.disposition > 0 && defender.document.disposition > 0) return skip('both tokens are friendly');
 
 		const defKey = event.config?.getTargetedDefense?.() ?? 'def';
+		const { ranged, projectile } = game.settings.get(MODULE_ID, 'rangedStyle') ? describeAttack(event, checkType) : {};
 		clash({
 			attacker,
 			defender,
@@ -93,6 +94,8 @@ function onAttack(event) {
 			critical: !!event.check?.critical,
 			fumble: !!event.check?.fumble,
 			checkType,
+			ranged: !!ranged,
+			projectile,
 		});
 	} catch (err) {
 		console.error(`${MODULE_ID} | failed to start clash`, err);

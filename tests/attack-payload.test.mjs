@@ -1,0 +1,68 @@
+// Runs the real onAttack path (hook -> describeAttack -> clash payload) with a stubbed Foundry.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const once = {};
+const on = {};
+const store = {};
+const emitted = [];
+globalThis.Hooks = { once: (n, f) => (once[n] = f), on: (n, f) => (on[n] = f) };
+globalThis.game = {
+	settings: { register: (m, k, d) => (store[k] = d.default), get: (m, k) => store[k] },
+	socket: { on() {}, emit: (c, d) => emitted.push(d) },
+	modules: new Map([['fu-clash', {}]]),
+	user: { targets: new Set() },
+	i18n: { localize: (s) => s },
+};
+globalThis.canvas = { tokens: { controlled: [] }, ready: false };
+await import('../scripts/main.mjs');
+once.init();
+once.ready();
+
+const actor = { id: 1 };
+const dactor = { id: 2 };
+const A = { document: { uuid: 'A', disposition: 1 }, actor };
+const D = { document: { uuid: 'D', disposition: -1 }, actor: dactor };
+canvas.tokens.controlled = [A];
+game.user.targets = new Set([D]);
+
+const attack = (item, checkType = 'accuracy') => {
+	emitted.length = 0;
+	on['projectfu.events.attack']({
+		actor,
+		token: A,
+		_item: item,
+		check: { result: 14, type: checkType },
+		config: { getTargetedDefense: () => 'def' },
+		targets: [{ actor: dactor, token: D, data: { result: 'hit', defenses: { def: 10 } } }],
+	});
+	return emitted[0]?.payload;
+};
+const weapon = (type, category) => ({ name: 'W', system: { type: { value: type }, category: { value: category } } });
+
+test('firearm, ranged type', () => {
+	assert.deepEqual([attack(weapon('ranged', 'firearm')).ranged, attack(weapon('ranged', 'firearm')).projectile], [true, 'bullet']);
+});
+test('firearm with Type left on melee still flies', () => {
+	const p = attack(weapon('melee', 'firearm'));
+	assert.equal(p.ranged, true);
+	assert.equal(p.projectile, 'bullet');
+});
+test('bow and thrown', () => {
+	assert.equal(attack(weapon('melee', 'bow')).projectile, 'arrow');
+	assert.equal(attack(weapon('ranged', 'thrown')).projectile, 'thrown');
+});
+test('spells fly as an orb', () => {
+	const p = attack({ name: 'Fire', system: {} }, 'magic');
+	assert.equal(p.ranged, true);
+	assert.equal(p.projectile, 'magic');
+});
+test('sword stays melee', () => {
+	assert.equal(attack(weapon('melee', 'sword')).ranged, false);
+});
+test('setting off = everything melee', () => {
+	store.rangedStyle = false;
+	assert.equal(attack(weapon('ranged', 'firearm')).ranged, false);
+	assert.equal(attack({ name: 'Fire', system: {} }, 'magic').ranged, false);
+	store.rangedStyle = true;
+});
