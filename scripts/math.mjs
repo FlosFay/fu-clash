@@ -10,6 +10,35 @@ export const Ease = {
 	inOutCubic: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2),
 };
 
+/**
+ * Small seeded random number generator (mulberry32). Every client gets the same seed in the clash payload, so
+ * "random" details such as the ricochet direction come out identical on all screens.
+ */
+export function seededRandom(seed) {
+	let a = (Number(seed) || 0) >>> 0;
+	return () => {
+		a = (a + 0x6d2b79f5) >>> 0;
+		let t = a;
+		t = Math.imul(t ^ (t >>> 15), t | 1);
+		t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+/**
+ * Where a deflected projectile goes: `u` is the flight direction, the result is a unit vector pointing back and
+ * away at a random angle (105°-165° from the flight direction, left or right) and a random distance in grid squares.
+ */
+export function ricochet(u, rand) {
+	const sign = rand() < 0.5 ? -1 : 1;
+	const deg = sign * (105 + rand() * 60);
+	const r = (deg * Math.PI) / 180;
+	return {
+		dir: { x: u.x * Math.cos(r) - u.y * Math.sin(r), y: u.x * Math.sin(r) + u.y * Math.cos(r) },
+		dist: 1.5 + rand() * 1.0,
+	};
+}
+
 export const mix = (a, b, t) => a + (b - a) * t;
 
 const add = (p, v, s) => ({ x: p.x + v.x * s, y: p.y + v.y * s });

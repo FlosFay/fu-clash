@@ -66,3 +66,7 @@ test('setting off = everything melee', () => {
 	assert.equal(attack({ name: 'Fire', system: {} }, 'magic').ranged, false);
 	store.rangedStyle = true;
 });
+
+test('payload carries a seed', () => {
+	assert.equal(typeof attack(weapon('ranged', 'bow')).seed, 'number');
+});

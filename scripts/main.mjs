@@ -178,6 +178,8 @@ export function clash({ attacker, defender, outcome, atkValue, defValue, defKey 
 		checkType,
 		ranged: !!ranged,
 		projectile: ranged ? projectile ?? 'arrow' : undefined,
+		// same seed on every client = same ricochet direction everywhere
+		seed: Math.floor(Math.random() * 2 ** 32),
 	};
 	game.socket.emit(SOCKET, { type: 'clash', payload });
 	return ClashRunner.enqueue(payload);

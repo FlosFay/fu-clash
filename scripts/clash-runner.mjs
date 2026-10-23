@@ -1,4 +1,4 @@
-import { Ease, mix, planClash } from './math.mjs';
+import { Ease, mix, planClash, ricochet, seededRandom } from './math.mjs';
 import { ClashOverlay } from './overlay.mjs';
 
 const MODULE_ID = 'fu-clash';
@@ -424,14 +424,9 @@ export class ClashRunner {
 			this.overlay.flash(0.35);
 			this.overlay.shake(0.45);
 
-			// ricochet direction: back-and-away from the defender, whichever side points up the screen
-			const bounce = (deg) => {
-				const r = (deg * Math.PI) / 180;
-				return { x: u.x * Math.cos(r) - u.y * Math.sin(r), y: u.x * Math.sin(r) + u.y * Math.cos(r) };
-			};
-			const cand = [bounce(145), bounce(-145)];
-			const v = cand[0].y <= cand[1].y ? cand[0] : cand[1];
-			const away = { x: front.x + v.x * grid * 1.9, y: front.y + v.y * grid * 1.9 };
+			// ricochet: a random direction back-and-away from the defender (seeded, so every client sees the same one)
+			const { dir: v, dist } = ricochet(u, seededRandom(this.p.seed));
+			const away = { x: front.x + v.x * grid * dist, y: front.y + v.y * grid * dist };
 			proj.angle = (Math.atan2(v.y, v.x) * 180) / Math.PI;
 
 			// the defender swats forward and settles back
