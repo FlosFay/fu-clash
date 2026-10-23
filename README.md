@@ -21,12 +21,12 @@ Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and ch
 
 ## Ranged attacks (v0.6.1)
 
-Ranged weapons (the weapon's *type* is `ranged`) and Magic Checks do not rush in. The attacker draws back and looses a projectile that stops where it meets the defence; the numbers roll there, then:
+Ranged weapons and Magic Checks do not rush in. The attacker draws back and looses a projectile that stops where it meets the defence; the numbers roll there, then:
 
 - **Hit**: the shot breaks through into the defender, who is knocked back and returns; the strike effect (built-in slash, JB2A, or your hook) plays on the defender.
 - **Miss**: the shot shatters on the guard with a parry slash and the attacker flinches back.
 
-The projectile follows the weapon category: **bow / crossbow / other** → prism arrow, **firearm** → bullet with a muzzle flash, **thrown** → spinning blade, **arcane / spells** → orb. Allies fly cool light, enemies crimson. Items whose type is empty or `melee` use the normal rush-in clash. Turn the whole thing off with *Different clash for ranged attacks* (every attack is then a melee clash).
+The projectile follows the weapon category: **bow / crossbow / other** → prism arrow, **firearm** → bullet with a muzzle flash, **thrown** → spinning blade, **arcane / spells** → orb. Allies fly cool light, enemies crimson. A weapon counts as ranged when its **Category** is bow, firearm or thrown (so a Firearm still flies even if its *Type* field was left on Melee), or when its **Type** is Ranged (this is how arcane weapons opt in). Everything else uses the normal rush-in clash. Turn the whole thing off with *Different clash for ranged attacks* (every attack is then a melee clash).
 
 For the custom hook `fu-clash.attackAnimation`, `ctx.ranged` and `ctx.projectile` tell you which one is playing; the hook only fires on a ranged Hit (a ranged Miss has no counter-strike).
 
@@ -91,9 +91,9 @@ It listens to the system hook `projectfu.events.attack`, which fires on the roll
 
 ## If no clash plays
 
-Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
+Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`, and every attack also logs which weapon type / category it read and whether it counted as melee or ranged. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
 
-## Known limits (v0.6.1)
+## Known limits (v0.6.2)
 
 - Ranged detection reads the attack's item; attacks with no item data count as melee.
 - 1-vs-1 only: attacks with several targets do not clash.

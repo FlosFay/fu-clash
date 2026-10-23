@@ -99,21 +99,40 @@ function onAttack(event) {
 	}
 }
 
+/** categories that are ranged by nature, whatever the weapon's Type field says */
+const RANGED_CATEGORIES = new Set(['bow', 'firearm', 'thrown']);
+
 /**
- * Tells melee from ranged attacks. Weapons carry `system.type` (melee / ranged) and `system.category`
- * (bow, firearm, thrown, ...); the data models differ slightly (weapon, basic attack, custom weapon), so both the
- * `{ value }` and the plain string shape are read. Magic Checks fly as an orb. Anything unknown counts as melee.
+ * Tells melee from ranged attacks. In Fabula Ultima a weapon has two separate fields, Type (melee / ranged,
+ * defaults to melee) and Category (bow, firearm, thrown, ...), and it is easy to set only the Category. So a
+ * bow, firearm or thrown weapon counts as ranged by its category alone; other categories (arcane, ...) need
+ * Type = ranged. The data models differ slightly (weapon, basic attack, custom weapon), so both the `{ value }`
+ * and the plain string shape are read. Magic Checks fly as an orb. Anything unknown counts as melee.
  * @returns {{ranged: boolean, projectile?: 'arrow'|'bullet'|'thrown'|'magic'}}
  */
 export function describeAttack(event, checkType = 'accuracy') {
-	if (checkType === 'magic') return { ranged: true, projectile: 'magic' };
-	const sys = event?._item?.system;
-	const read = (f) => (typeof f === 'string' ? f : f?.value);
-	const type = String(read(sys?.type) ?? '').toLowerCase();
-	if (type !== 'ranged') return { ranged: false };
-	const category = String(read(sys?.category) ?? '').toLowerCase();
-	const projectile = category === 'firearm' ? 'bullet' : category === 'thrown' ? 'thrown' : category === 'arcane' ? 'magic' : 'arrow';
-	return { ranged: true, projectile };
+	let result;
+	if (checkType === 'magic') {
+		result = { ranged: true, projectile: 'magic' };
+	} else {
+		const sys = event?._item?.system;
+		const read = (f) => String((typeof f === 'string' ? f : f?.value) ?? '').toLowerCase();
+		const type = read(sys?.type);
+		const category = read(sys?.category);
+		if (type !== 'ranged' && !RANGED_CATEGORIES.has(category)) {
+			result = { ranged: false };
+		} else {
+			const projectile = category === 'firearm' ? 'bullet' : category === 'thrown' ? 'thrown' : category === 'arcane' ? 'magic' : 'arrow';
+			result = { ranged: true, projectile };
+		}
+	}
+	if (game.settings.get(MODULE_ID, 'debug')) {
+		const sys = event?._item?.system;
+		console.info(
+			`${MODULE_ID} | attack with "${event?._item?.name ?? event?.item?.name ?? '?'}": type=${JSON.stringify(sys?.type)} category=${JSON.stringify(sys?.category)} -> ${result.ranged ? `ranged (${result.projectile})` : 'melee'}`,
+		);
+	}
+	return result;
 }
 
 function pickAttacker(event) {
