@@ -39,6 +39,9 @@ Hooks.once('init', () => {
 			gold: 'FU_CLASH.Settings.plateStyle.gold',
 		},
 	});
+	reg('meleeStyles', { scope: 'world', type: Boolean, default: true });
+	reg('strikeEffectStab', { scope: 'world', type: String, default: '' });
+	reg('strikeEffectSmash', { scope: 'world', type: String, default: '' });
 	reg('rangedStyle', { scope: 'world', type: Boolean, default: true });
 	reg('debug', { scope: 'client', type: Boolean, default: false });
 	reg('shake', { scope: 'client', type: Boolean, default: true });
@@ -83,7 +86,8 @@ function onAttack(event) {
 		if (attacker.document.disposition > 0 && defender.document.disposition > 0) return skip('both tokens are friendly');
 
 		const defKey = event.config?.getTargetedDefense?.() ?? 'def';
-		const { ranged, projectile } = game.settings.get(MODULE_ID, 'rangedStyle') ? describeAttack(event, checkType) : {};
+		const { ranged, projectile, meleeStyle } = describeAttack(event, checkType);
+		const useRanged = ranged && game.settings.get(MODULE_ID, 'rangedStyle');
 		clash({
 			attacker,
 			defender,
@@ -94,13 +98,17 @@ function onAttack(event) {
 			critical: !!event.check?.critical,
 			fumble: !!event.check?.fumble,
 			checkType,
-			ranged: !!ranged,
-			projectile,
+			ranged: useRanged,
+			projectile: useRanged ? projectile : undefined,
+			meleeStyle: !useRanged && game.settings.get(MODULE_ID, 'meleeStyles') ? meleeStyle ?? 'slash' : 'slash',
 		});
 	} catch (err) {
 		console.error(`${MODULE_ID} | failed to start clash`, err);
 	}
 }
+
+/** how each melee weapon category hits: slash (cut), stab (pierce) or smash (crush) */
+const MELEE_STYLES = { sword: 'slash', arcane: 'slash', dagger: 'stab', spear: 'stab', heavy: 'smash', flail: 'smash', brawling: 'smash' };
 
 /** categories that are ranged by nature, whatever the weapon's Type field says */
 const RANGED_CATEGORIES = new Set(['bow', 'firearm', 'thrown']);
@@ -111,7 +119,8 @@ const RANGED_CATEGORIES = new Set(['bow', 'firearm', 'thrown']);
  * bow, firearm or thrown weapon counts as ranged by its category alone; other categories (arcane, ...) need
  * Type = ranged. The data models differ slightly (weapon, basic attack, custom weapon), so both the `{ value }`
  * and the plain string shape are read. Magic Checks fly as an orb. Anything unknown counts as melee.
- * @returns {{ranged: boolean, projectile?: 'arrow'|'bullet'|'thrown'|'magic'}}
+ * Melee weapons also get a `meleeStyle` (slash / stab / smash) from their category; unknown ones slash.
+ * @returns {{ranged: boolean, projectile?: 'arrow'|'bullet'|'thrown'|'magic', meleeStyle?: 'slash'|'stab'|'smash'}}
  */
 export function describeAttack(event, checkType = 'accuracy') {
 	let result;
@@ -123,7 +132,7 @@ export function describeAttack(event, checkType = 'accuracy') {
 		const type = read(sys?.type);
 		const category = read(sys?.category);
 		if (type !== 'ranged' && !RANGED_CATEGORIES.has(category)) {
-			result = { ranged: false };
+			result = { ranged: false, meleeStyle: MELEE_STYLES[category] ?? 'slash' };
 		} else {
 			const projectile = category === 'firearm' ? 'bullet' : category === 'thrown' ? 'thrown' : category === 'arcane' ? 'magic' : 'arrow';
 			result = { ranged: true, projectile };
@@ -132,7 +141,7 @@ export function describeAttack(event, checkType = 'accuracy') {
 	if (game.settings.get(MODULE_ID, 'debug')) {
 		const sys = event?._item?.system;
 		console.info(
-			`${MODULE_ID} | attack with "${event?._item?.name ?? event?.item?.name ?? '?'}": type=${JSON.stringify(sys?.type)} category=${JSON.stringify(sys?.category)} -> ${result.ranged ? `ranged (${result.projectile})` : 'melee'}`,
+			`${MODULE_ID} | attack with "${event?._item?.name ?? event?.item?.name ?? '?'}": type=${JSON.stringify(sys?.type)} category=${JSON.stringify(sys?.category)} -> ${result.ranged ? `ranged (${result.projectile})` : `melee (${result.meleeStyle})`}`,
 		);
 	}
 	return result;
@@ -164,8 +173,9 @@ function pickTarget(info) {
  * @param {'accuracy'|'magic'} [o.checkType]
  * @param {boolean} [o.ranged] true = nobody rushes in: a projectile flies instead
  * @param {'arrow'|'bullet'|'thrown'|'magic'} [o.projectile] look of the projectile when ranged
+ * @param {'slash'|'stab'|'smash'} [o.meleeStyle] how a melee strike looks
  */
-export function clash({ attacker, defender, outcome, atkValue, defValue, defKey = 'def', critical = false, fumble = false, checkType = 'accuracy', ranged = false, projectile }) {
+export function clash({ attacker, defender, outcome, atkValue, defValue, defKey = 'def', critical = false, fumble = false, checkType = 'accuracy', ranged = false, projectile, meleeStyle = 'slash' }) {
 	const payload = {
 		attacker: attacker.document.uuid,
 		defender: defender.document.uuid,
@@ -178,6 +188,7 @@ export function clash({ attacker, defender, outcome, atkValue, defValue, defKey 
 		checkType,
 		ranged: !!ranged,
 		projectile: ranged ? projectile ?? 'arrow' : undefined,
+		meleeStyle: ranged ? undefined : meleeStyle,
 		// same seed on every client = same ricochet direction everywhere
 		seed: Math.floor(Math.random() * 2 ** 32),
 	};
@@ -208,6 +219,8 @@ export async function test() {
 		content: `<p>${game.i18n.localize('FU_CLASH.Test.Kind')}</p>`,
 		buttons: [
 			{ action: 'melee', label: game.i18n.localize('FU_CLASH.Test.Melee'), default: true },
+			{ action: 'stab', label: game.i18n.localize('FU_CLASH.Test.Stab') },
+			{ action: 'smash', label: game.i18n.localize('FU_CLASH.Test.Smash') },
 			{ action: 'arrow', label: game.i18n.localize('FU_CLASH.Test.Arrow') },
 			{ action: 'bullet', label: game.i18n.localize('FU_CLASH.Test.Bullet') },
 			{ action: 'thrown', label: game.i18n.localize('FU_CLASH.Test.Thrown') },
@@ -220,8 +233,9 @@ export async function test() {
 		attacker,
 		defender,
 		outcome,
-		ranged: kind !== 'melee',
-		projectile: kind === 'melee' ? undefined : kind,
+		ranged: !['melee', 'stab', 'smash'].includes(kind),
+		projectile: ['melee', 'stab', 'smash'].includes(kind) ? undefined : kind,
+		meleeStyle: kind === 'stab' || kind === 'smash' ? kind : 'slash',
 		atkValue: outcome === 'hit' ? 14 : 6,
 		defValue: 10,
 		defKey: 'def',

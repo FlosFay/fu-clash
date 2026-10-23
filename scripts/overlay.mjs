@@ -527,6 +527,92 @@ export class ClashOverlay {
 		);
 	}
 
+	/** a stab: a needle of light runs through the target along the attack line */
+	thrust(from, to, { color = 0xffffff, delay = 0, offset = 0 } = {}) {
+		const a = this.toScreen(from);
+		const b = this.toScreen(to);
+		const ang = Math.atan2(b.y - a.y, b.x - a.x);
+		const px = this.#base;
+		const len = Math.hypot(b.x - a.x, b.y - a.y) + px * 1.5; // runs a little past the target
+		const sx = a.x - Math.cos(ang) * px * 0.9 - Math.sin(ang) * offset * px;
+		const sy = a.y - Math.sin(ang) * px * 0.9 + Math.cos(ang) * offset * px;
+		const deg = (ang * 180) / Math.PI;
+		const node = el('div', 'fuclash-thrust', this.root);
+		node.style.setProperty('--c', css(color));
+		node.style.left = `${sx}px`;
+		node.style.top = `${sy}px`;
+		node.style.width = `${len}px`;
+		return animateAndRemove(
+			node,
+			[
+				{ transform: `rotate(${deg}deg) scaleX(0)`, opacity: 1 },
+				{ transform: `rotate(${deg}deg) scaleX(1)`, opacity: 1, offset: 0.3 },
+				{ transform: `rotate(${deg}deg) scaleX(1)`, opacity: 0.9, offset: 0.55 },
+				{ transform: `rotate(${deg}deg) scaleX(1.03)`, opacity: 0 },
+			],
+			340 * this.k,
+			'cubic-bezier(.2,.8,.3,1)',
+			delay * this.k,
+		);
+	}
+
+	/** a smash: a bar of light slams down onto the target, then a ground shockwave and cracks spread out */
+	smash(world, { color = 0xffffff, delay = 0 } = {}) {
+		const { x, y } = this.toScreen(world);
+		const px = this.#base;
+		const k = this.k;
+		const bar = el('div', 'fuclash-slam', this.root);
+		bar.style.setProperty('--c', css(color));
+		bar.style.left = `${x}px`;
+		bar.style.top = `${y}px`;
+		bar.style.height = `${px * 2.3}px`;
+		animateAndRemove(
+			bar,
+			[
+				{ transform: `translate(-50%, -100%) translateY(${-px * 0.9}px) scaleY(.35)`, opacity: 0 },
+				{ transform: 'translate(-50%, -100%) translateY(0) scaleY(1)', opacity: 1, offset: 0.4 },
+				{ transform: 'translate(-50%, -100%) translateY(0) scaleY(1)', opacity: 0.8, offset: 0.62 },
+				{ transform: 'translate(-50%, -100%) translateY(0) scaleY(1.1)', opacity: 0 },
+			],
+			360 * k,
+			'ease-in',
+			delay * k,
+		);
+		const hitAt = (delay + 130) * k;
+		const wave = el('div', 'fuclash-shockwave', this.root);
+		wave.style.borderColor = css(color);
+		place(wave, x, y + px * 0.28, px * 2.2);
+		animateAndRemove(
+			wave,
+			[
+				{ transform: 'translate(-50%,-50%) scale(.15, .06)', opacity: 0 },
+				{ transform: 'translate(-50%,-50%) scale(.3, .12)', opacity: 1, offset: 0.12 },
+				{ transform: 'translate(-50%,-50%) scale(1.25, .45)', opacity: 0 },
+			],
+			520 * k,
+			'ease-out',
+			hitAt,
+		);
+		for (let i = 0; i < 7; i++) {
+			const crack = el('div', 'fuclash-crack', this.root);
+			const ang = -90 + (i - 3) * 22 + (Math.random() * 10 - 5);
+			crack.style.left = `${x}px`;
+			crack.style.top = `${y + px * 0.28}px`;
+			crack.style.width = `${px * (0.55 + Math.random() * 0.5)}px`;
+			animateAndRemove(
+				crack,
+				[
+					{ transform: `rotate(${ang + 180}deg) scaleX(0)`, opacity: 1 },
+					{ transform: `rotate(${ang + 180}deg) scaleX(1)`, opacity: 1, offset: 0.35 },
+					{ transform: `rotate(${ang + 180}deg) scaleX(1)`, opacity: 0 },
+				],
+				420 * k,
+				'ease-out',
+				hitAt,
+			);
+		}
+	}
+
 	/** shake the board only (the UI stays still) */
 	shake(power = 1) {
 		if (reducedMotion() || !game.settings.get(MODULE_ID, 'shake')) return;

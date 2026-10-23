@@ -30,6 +30,18 @@ The projectile follows the weapon category: **bow / crossbow / other** → prism
 
 For the custom hook `fu-clash.attackAnimation`, `ctx.ranged` and `ctx.projectile` tell you which one is playing; the hook only fires on a ranged Hit (a ranged Miss has no counter-strike).
 
+## Melee strike styles (v0.7.0)
+
+Melee weapons strike differently by **Category**:
+
+| Category | Strike | What you see |
+| --- | --- | --- |
+| sword, arcane | slash | diagonal prism slash |
+| dagger, spear | stab | pull back, quick thrust, a needle of light runs through the target |
+| heavy, flail, brawling | smash | heave back, slam: a bar of light drops on the target, ground shockwave, cracks, bigger shake |
+
+Unknown categories slash. Critical hits double the effect. On a Miss the counter-strike is a plain slash (the defender's weapon is not known). Turn it off with *Different strike per melee weapon* (everything slashes). With Sequencer you can set **Stab effect** and **Smash effect** paths; when empty the main *Strike effect* is used. The `fu-clash.attackAnimation` hook gets `ctx.style` (`slash` / `stab` / `smash`).
+
 ## Plate frame
 
 *Module Settings* → FU Clash → **Number plate frame** (world setting) picks the look of the hexagon:
@@ -93,7 +105,7 @@ It listens to the system hook `projectfu.events.attack`, which fires on the roll
 
 Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`, and every attack also logs which weapon type / category it read and whether it counted as melee or ranged. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
 
-## Known limits (v0.6.5)
+## Known limits (v0.7.0)
 
 - Ranged detection reads the attack's item; attacks with no item data count as melee.
 - 1-vs-1 only: attacks with several targets do not clash.

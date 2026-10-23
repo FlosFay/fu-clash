@@ -70,3 +70,23 @@ test('setting off = everything melee', () => {
 test('payload carries a seed', () => {
 	assert.equal(typeof attack(weapon('ranged', 'bow')).seed, 'number');
 });
+
+test('melee weapons strike by category', () => {
+	const style = (cat, type = 'melee') => attack(weapon(type, cat)).meleeStyle;
+	assert.equal(style('sword'), 'slash');
+	assert.equal(style('dagger'), 'stab');
+	assert.equal(style('spear'), 'stab');
+	assert.equal(style('heavy'), 'smash');
+	assert.equal(style('flail'), 'smash');
+	assert.equal(style('brawling'), 'smash');
+	assert.equal(style('arcane'), 'slash');
+	assert.equal(style('something-new'), 'slash');
+});
+test('ranged attacks carry no melee style', () => {
+	assert.equal(attack(weapon('ranged', 'bow')).meleeStyle, undefined);
+});
+test('meleeStyles setting off = everything slashes', () => {
+	store.meleeStyles = false;
+	assert.equal(attack(weapon('melee', 'heavy')).meleeStyle, 'slash');
+	store.meleeStyles = true;
+});

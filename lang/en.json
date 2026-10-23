@@ -40,5 +40,13 @@
   "FU_CLASH.Test.Thrown": "Thrown",
   "FU_CLASH.Test.Magic": "Magic",
   "FU_CLASH.Settings.debug.Name": "Log why a clash was skipped (this client)",
-  "FU_CLASH.Settings.debug.Hint": "Prints a line in the browser console (F12) whenever an attack does not turn into a clash, with the reason."
+  "FU_CLASH.Settings.debug.Hint": "Prints a line in the browser console (F12) whenever an attack does not turn into a clash, with the reason.",
+  "FU_CLASH.Settings.meleeStyles.Name": "Different strike per melee weapon",
+  "FU_CLASH.Settings.meleeStyles.Hint": "Melee weapons strike by category: swords slash, daggers and spears stab, heavy weapons, flails and fists smash. Off = everything slashes.",
+  "FU_CLASH.Settings.strikeEffectStab.Name": "Stab effect (Sequencer path, optional)",
+  "FU_CLASH.Settings.strikeEffectStab.Hint": "Used instead of the main strike effect for stabs. Empty = use the main one.",
+  "FU_CLASH.Settings.strikeEffectSmash.Name": "Smash effect (Sequencer path, optional)",
+  "FU_CLASH.Settings.strikeEffectSmash.Hint": "Used instead of the main strike effect for smashes. Empty = use the main one.",
+  "FU_CLASH.Test.Stab": "Stab",
+  "FU_CLASH.Test.Smash": "Smash"
 }

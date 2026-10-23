@@ -40,5 +40,13 @@
   "FU_CLASH.Test.Thrown": "ของขว้าง",
   "FU_CLASH.Test.Magic": "เวทมนตร์",
   "FU_CLASH.Settings.debug.Name": "บันทึกเหตุผลที่ไม่เล่น Clash (เฉพาะเครื่องนี้)",
-  "FU_CLASH.Settings.debug.Hint": "พิมพ์บรรทัดลงคอนโซลของเบราว์เซอร์ (F12) ทุกครั้งที่การโจมตีไม่กลายเป็น Clash พร้อมบอกเหตุผล"
+  "FU_CLASH.Settings.debug.Hint": "พิมพ์บรรทัดลงคอนโซลของเบราว์เซอร์ (F12) ทุกครั้งที่การโจมตีไม่กลายเป็น Clash พร้อมบอกเหตุผล",
+  "FU_CLASH.Settings.meleeStyles.Name": "ท่าโจมตีต่างกันตามอาวุธระยะประชิด",
+  "FU_CLASH.Settings.meleeStyles.Hint": "อาวุธระยะประชิดโจมตีตามหมวด: ดาบฟัน มีดสั้นและหอกแทง อาวุธหนัก ฟลายล์ และหมัดทุบ ปิดแล้วทุกอย่างจะเป็นท่าฟัน",
+  "FU_CLASH.Settings.strikeEffectStab.Name": "เอฟเฟกต์ตอนแทง (path ใน Sequencer ไม่บังคับ)",
+  "FU_CLASH.Settings.strikeEffectStab.Hint": "ใช้แทนเอฟเฟกต์หลักเมื่อเป็นท่าแทง เว้นว่างไว้เพื่อใช้ตัวหลัก",
+  "FU_CLASH.Settings.strikeEffectSmash.Name": "เอฟเฟกต์ตอนทุบ (path ใน Sequencer ไม่บังคับ)",
+  "FU_CLASH.Settings.strikeEffectSmash.Hint": "ใช้แทนเอฟเฟกต์หลักเมื่อเป็นท่าทุบ เว้นว่างไว้เพื่อใช้ตัวหลัก",
+  "FU_CLASH.Test.Stab": "แทง",
+  "FU_CLASH.Test.Smash": "ทุบ"
 }

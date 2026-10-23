@@ -467,9 +467,12 @@ export class ClashRunner {
 	}
 
 	async #strike(plan, W, L, hit, ranged = false) {
+		const style = ranged ? 'ranged' : hit ? this.p.meleeStyle ?? 'slash' : 'slash';
 		const ctx = {
 			ranged,
 			projectile: ranged ? this.p.projectile : undefined,
+			/** how a melee strike looks: 'slash' | 'stab' | 'smash' (the winner's own weapon is unknown on a Miss, so that is a slash) */
+			style: ranged ? undefined : style,
 			outcome: this.p.outcome,
 			hit,
 			critical: !!this.p.critical,
@@ -489,20 +492,47 @@ export class ClashRunner {
 			return;
 		}
 
-		// built-in strike: small lunge + hit flash on the loser. The slash itself is a JB2A (Sequencer)
-		// effect when one is configured and usable, otherwise the built-in prism slash.
+		// built-in strike: a lunge that depends on the weapon style, then the hit on the loser. The effect itself is a
+		// JB2A (Sequencer) effect when one is configured and usable, otherwise the built-in prism slash / stab / smash.
 		const dir = plan.dirW;
+		const grid = canvas.grid.size;
 		const from = { ...W.pos };
-		const lunge = { x: from.x + dir.x * canvas.grid.size * 0.18, y: from.y + dir.y * canvas.grid.size * 0.18 };
-		if (!ranged) await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
-		const fx = this.#sequencerStrike(W, L);
-		if (!fx) {
-			const angle = dir.x >= 0 ? 35 : -35;
-			this.overlay.slash(L.pos, { angle, color: W.color });
-			if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
+		const reach = { slash: 0.18, stab: 0.34, smash: 0.22 }[style] ?? 0.18;
+		const lunge = { x: from.x + dir.x * grid * reach, y: from.y + dir.y * grid * reach };
+		if (!ranged) {
+			if (style === 'stab') {
+				// pull back, then thrust
+				const pull = { x: from.x - dir.x * grid * 0.07, y: from.y - dir.y * grid * 0.07 };
+				await this.tween(110, (t) => this.#moveTo(W, from, pull, t), Ease.outCubic);
+				await this.tween(70, (t) => this.#moveTo(W, pull, lunge, t), Ease.inCubic);
+			} else if (style === 'smash') {
+				// heave back, then slam
+				const heave = { x: from.x - dir.x * grid * 0.1, y: from.y - dir.y * grid * 0.1 };
+				await this.tween(170, (t) => this.#moveTo(W, from, heave, t), Ease.outCubic);
+				await this.tween(80, (t) => this.#moveTo(W, heave, lunge, t), Ease.inCubic);
+			} else {
+				await this.tween(90, (t) => this.#moveTo(W, from, lunge, t), Ease.outCubic);
+			}
 		}
-		this.overlay.burst(L.pos, { power: fx ? 0.35 : 0.6, color: W.color, theme: W.theme });
-		this.overlay.shake(0.5);
+		const fx = this.#sequencerStrike(W, L, style);
+		if (!fx) {
+			if (style === 'stab') {
+				this.overlay.thrust(W.pos, L.pos, { color: W.color });
+				if (this.p.critical) this.overlay.thrust(W.pos, L.pos, { color: W.color, delay: 110, offset: 0.22 });
+			} else if (style === 'smash') {
+				this.overlay.smash(L.pos, { color: W.color });
+				if (this.p.critical) this.overlay.smash(L.pos, { color: W.color, delay: 240 });
+			} else {
+				const angle = dir.x >= 0 ? 35 : -35;
+				this.overlay.slash(L.pos, { angle, color: W.color });
+				if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
+			}
+		}
+		const impactDelay = style === 'smash' && !fx ? 130 : 0;
+		if (impactDelay) await this.wait(impactDelay);
+		this.overlay.burst(L.pos, { power: fx ? 0.35 : style === 'smash' ? 0.9 : style === 'stab' ? 0.45 : 0.6, color: W.color, theme: W.theme });
+		if (style === 'smash') this.overlay.flash(0.4);
+		this.overlay.shake(style === 'smash' ? 1 : style === 'stab' ? 0.4 : 0.5);
 		L.sprite.tint = 0xffc8d4;
 		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);
 		if (!ranged) await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
@@ -515,10 +545,11 @@ export class ClashRunner {
 	 * origins while the clash plays). Returns a Promise, or null when it cannot be used, so the caller falls back
 	 * to the built-in slash.
 	 */
-	#sequencerStrike(W, L) {
+	#sequencerStrike(W, L, style = 'slash') {
 		try {
 			if (!setting('useSequencer')) return null;
-			const path = String(setting('strikeEffect') ?? '').trim();
+			const own = style === 'stab' ? setting('strikeEffectStab') : style === 'smash' ? setting('strikeEffectSmash') : '';
+			const path = String(own || setting('strikeEffect') || '').trim();
 			const S = globalThis.Sequencer;
 			if (!path || !S || typeof globalThis.Sequence !== 'function') return null;
 			const db = S.Database;
