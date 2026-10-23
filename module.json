@@ -2,7 +2,7 @@
   "id": "fu-clash",
   "title": "FU Clash",
   "description": "Limbus Company-style Clash animation for Fabula Ultima: the attacker and the target rush into each other, the winner of the Accuracy Check shoves the loser back to their original spot, then the attack animation plays.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "compatibility": {
     "minimum": "13",
     "verified": "14"

@@ -38,5 +38,7 @@
   "FU_CLASH.Test.Arrow": "Arrow",
   "FU_CLASH.Test.Bullet": "Bullet",
   "FU_CLASH.Test.Thrown": "Thrown",
-  "FU_CLASH.Test.Magic": "Magic"
+  "FU_CLASH.Test.Magic": "Magic",
+  "FU_CLASH.Settings.debug.Name": "Log why a clash was skipped (this client)",
+  "FU_CLASH.Settings.debug.Hint": "Prints a line in the browser console (F12) whenever an attack does not turn into a clash, with the reason."
 }

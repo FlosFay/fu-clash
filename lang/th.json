@@ -38,5 +38,7 @@
   "FU_CLASH.Test.Arrow": "ธนู",
   "FU_CLASH.Test.Bullet": "ปืน",
   "FU_CLASH.Test.Thrown": "ของขว้าง",
-  "FU_CLASH.Test.Magic": "เวทมนตร์"
+  "FU_CLASH.Test.Magic": "เวทมนตร์",
+  "FU_CLASH.Settings.debug.Name": "บันทึกเหตุผลที่ไม่เล่น Clash (เฉพาะเครื่องนี้)",
+  "FU_CLASH.Settings.debug.Hint": "พิมพ์บรรทัดลงคอนโซลของเบราว์เซอร์ (F12) ทุกครั้งที่การโจมตีไม่กลายเป็น Clash พร้อมบอกเหตุผล"
 }

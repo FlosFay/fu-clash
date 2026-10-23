@@ -19,7 +19,7 @@ Copy the `fu-clash` folder into `Data/modules/`, enable it in your world, and ch
 2. The fighters dash into each other and lock together in the middle. The numbers **roll** (random numbers with a vertical light streak) and settle one after the other: attacker's Accuracy first, then the defender's Defense.
 3. Only then the win/lose animation plays: the winner's plate grows and glows, the loser's dims, the winner shoves the loser back to their original spot and strikes.
 
-## Ranged attacks (v0.6.0)
+## Ranged attacks (v0.6.1)
 
 Ranged weapons (the weapon's *type* is `ranged`) and Magic Checks do not rush in. The attacker draws back and looses a projectile that stops where it meets the defence; the numbers roll there, then:
 
@@ -89,7 +89,11 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
-## Known limits (v0.6.0)
+## If no clash plays
+
+Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
+
+## Known limits (v0.6.1)
 
 - Ranged detection reads the attack's item; attacks with no item data count as melee.
 - 1-vs-1 only: attacks with several targets do not clash.

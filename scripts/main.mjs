@@ -40,6 +40,7 @@ Hooks.once('init', () => {
 		},
 	});
 	reg('rangedStyle', { scope: 'world', type: Boolean, default: true });
+	reg('debug', { scope: 'client', type: Boolean, default: false });
 	reg('shake', { scope: 'client', type: Boolean, default: true });
 	reg('zoom', { scope: 'client', type: Boolean, default: true });
 });
@@ -59,23 +60,27 @@ Hooks.once('ready', () => {
  * Only 1-vs-1 attacks clash: the Accuracy Check result against the target's Defense decides who wins.
  */
 function onAttack(event) {
+	// with the "debug" setting on, say in the console why an attack did not turn into a clash
+	const skip = (why) => game.settings.get(MODULE_ID, 'debug') && console.info(`${MODULE_ID} | no clash: ${why}`);
 	try {
-		if (!game.settings.get(MODULE_ID, 'enabled')) return;
+		if (!game.settings.get(MODULE_ID, 'enabled')) return skip('disabled in settings');
 		const targets = event?.targets ?? [];
-		if (targets.length !== 1) return;
+		if (targets.length !== 1) return skip(`needs exactly 1 target, got ${targets.length}`);
 
 		const checkType = event.check?.type ?? 'accuracy';
-		if (checkType === 'magic' && !game.settings.get(MODULE_ID, 'includeSpells')) return;
+		if (checkType === 'magic' && !game.settings.get(MODULE_ID, 'includeSpells')) return skip('spells are turned off');
 
 		const info = targets[0];
 		const outcome = info.data?.result;
-		if (outcome !== 'hit' && outcome !== 'miss') return;
+		if (outcome !== 'hit' && outcome !== 'miss') return skip(`no hit/miss result (got ${outcome})`);
 
 		const attacker = pickAttacker(event);
 		const defender = pickTarget(info);
-		if (!attacker?.document || !defender?.document || attacker === defender) return;
+		if (!attacker?.document) return skip('attacker token not found on this scene (select it or place it on the canvas)');
+		if (!defender?.document) return skip('target token not found on this scene');
+		if (attacker === defender) return skip('attacker and target are the same token');
 		// an attack between two friendly tokens is not a clash (support spells etc.)
-		if (attacker.document.disposition > 0 && defender.document.disposition > 0) return;
+		if (attacker.document.disposition > 0 && defender.document.disposition > 0) return skip('both tokens are friendly');
 
 		const defKey = event.config?.getTargetedDefense?.() ?? 'def';
 		clash({
