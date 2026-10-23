@@ -293,7 +293,7 @@ export class ClashRunner {
 	/**
 	 * Ranged attacks (bow, firearm, thrown, magic): nobody rushes in. The attacker draws back and looses a
 	 * projectile that stops where it meets the defence; the numbers roll there. Hit: it carries on into the
-	 * defender, who is knocked back. Miss: it shatters on the guard and the attacker flinches back.
+	 * defender, who is knocked back. Miss: the defender deflects it and it ricochets away.
 	 */
 	async #playRanged({ sA, sD, plan, plateA, plateD, hit, W, L, power }) {
 		const grid = canvas.grid.size;
@@ -407,40 +407,66 @@ export class ClashRunner {
 			})();
 			await Promise.all([this.#strike(plan, W, L, true, true), knockback]);
 		} else {
-			// 5b) the defender turns the shot aside: it shatters on the guard and the attacker flinches back
-			this.overlay.shatterProjectile(proj, { power: 0.9 });
-			this.overlay.slash(hold, { angle: side > 0 ? -50 : 50, color: sD.color });
-			this.overlay.ring(front, { size: 1.2, color: sD.color });
-			this.overlay.shake(0.5);
-			const recoil = along(A0, -grid * 0.3);
-			const tilt = -side * 0.22;
-			sA.sprite.tint = 0xffc8d4;
-			setTimeout(() => !sA.sprite.destroyed && (sA.sprite.tint = 0xffffff), 140 * this.k);
-			await Promise.all([
-				this.tween(
-					110,
-					(t) => this.#moveTo(sD, D0, along(D0, -grid * 0.1), t),
-					Ease.outCubic,
-				).then(() => this.tween(220, (t) => this.#moveTo(sD, along(D0, -grid * 0.1), D0, t), Ease.inOutCubic)),
-				this.tween(
-					240,
+			// 5b) the shot keeps flying at the defender, who deflects it: a parry flash at the contact point and the
+			// projectile ricochets away, spinning, then breaks into shards
+			proj.trail = 1;
+			await this.tween(
+				150,
+				(t) => {
+					proj.pos = { x: mix(hold.x, front.x, t), y: mix(hold.y, front.y, t) };
+				},
+				Ease.inCubic,
+			);
+			if (this.aborted) return;
+			this.overlay.ring(front, { size: 1.15, color: sD.color });
+			this.overlay.burst(front, { power: 0.55, color: sD.color, theme: sD.theme });
+			this.overlay.slash(front, { angle: side > 0 ? -55 : 55, color: sD.color });
+			this.overlay.flash(0.35);
+			this.overlay.shake(0.45);
+
+			// ricochet direction: back-and-away from the defender, whichever side points up the screen
+			const bounce = (deg) => {
+				const r = (deg * Math.PI) / 180;
+				return { x: u.x * Math.cos(r) - u.y * Math.sin(r), y: u.x * Math.sin(r) + u.y * Math.cos(r) };
+			};
+			const cand = [bounce(145), bounce(-145)];
+			const v = cand[0].y <= cand[1].y ? cand[0] : cand[1];
+			const away = { x: front.x + v.x * grid * 1.9, y: front.y + v.y * grid * 1.9 };
+			proj.angle = (Math.atan2(v.y, v.x) * 180) / Math.PI;
+
+			// the defender swats forward and settles back
+			const swat = (async () => {
+				await this.tween(
+					90,
 					(t) => {
-						this.#moveTo(sA, A0, recoil, t);
-						sA.sprite.rotation = sA.rot0 + tilt * t;
+						this.#moveTo(sD, D0, along(D0, -grid * 0.12), t);
+						sD.sprite.rotation = sD.rot0 - side * 0.2 * t;
 					},
 					Ease.outCubic,
-				).then(() =>
-					this.tween(
-						340,
-						(t) => {
-							this.#moveTo(sA, recoil, A0, t);
-							sA.sprite.rotation = sA.rot0 + tilt * (1 - t);
-						},
-						Ease.inOutCubic,
-					),
+				);
+				await this.tween(
+					260,
+					(t) => {
+						this.#moveTo(sD, along(D0, -grid * 0.12), D0, t);
+						sD.sprite.rotation = sD.rot0 - side * 0.2 * (1 - t);
+					},
+					Ease.inOutCubic,
+				);
+				sD.sprite.rotation = sD.rot0;
+			})();
+			await Promise.all([
+				this.tween(
+					420,
+					(t) => {
+						proj.pos = { x: mix(front.x, away.x, t), y: mix(front.y, away.y, t) };
+						proj.trail = 1 - t * 0.6;
+					},
+					Ease.outCubic,
 				),
+				swat,
 			]);
-			sA.sprite.rotation = sA.rot0;
+			if (this.aborted) return;
+			this.overlay.shatterProjectile(proj, { power: 0.7 });
 		}
 		await this.wait(150);
 	}
