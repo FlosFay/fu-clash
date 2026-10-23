@@ -196,48 +196,61 @@ export function clash({ attacker, defender, outcome, atkValue, defValue, defKey 
 	return ClashRunner.enqueue(payload);
 }
 
-/** GM / dev helper: select the attacker, target the defender, then run `game.modules.get('fu-clash').api.test()` */
-export async function test() {
+const TEST_KINDS = ['slash', 'stab', 'smash', 'arrow', 'bullet', 'thrown', 'magic'];
+const MELEE_TEST_KINDS = ['slash', 'stab', 'smash'];
+
+/** Turns the test options into clash() arguments (kept separate so it can be unit tested) */
+export function testOptions({ outcome = 'hit', kind = 'slash', critical = false, fumble = false } = {}) {
+	const k = TEST_KINDS.includes(kind) ? kind : 'slash';
+	const melee = MELEE_TEST_KINDS.includes(k);
+	const hit = outcome !== 'miss';
+	return {
+		outcome: hit ? 'hit' : 'miss',
+		ranged: !melee,
+		projectile: melee ? undefined : k,
+		meleeStyle: melee ? k : 'slash',
+		critical: !!critical,
+		fumble: !critical && !!fumble,
+		atkValue: critical ? 20 : hit ? 14 : 6,
+		defValue: 10,
+		defKey: 'def',
+	};
+}
+
+/**
+ * GM / dev helper: select the attacker, target the defender, then run `game.modules.get('fu-clash').api.test()`.
+ * It opens a small form (result, attack kind, critical, fumble). Pass options to skip the form, e.g.
+ * `api.test({ outcome: 'hit', kind: 'smash', critical: true })`; kind is slash | stab | smash | arrow | bullet | thrown | magic.
+ */
+export async function test(opts) {
 	const attacker = canvas.tokens.controlled[0];
 	const defender = [...game.user.targets][0];
 	if (!attacker || !defender) {
 		ui.notifications.warn(game.i18n.localize('FU_CLASH.Test.NeedTokens'));
 		return;
 	}
-	const outcome = await foundry.applications.api.DialogV2.wait({
-		window: { title: game.i18n.localize('FU_CLASH.Test.Title') },
-		content: `<p>${game.i18n.localize('FU_CLASH.Test.Prompt')}</p>`,
-		buttons: [
-			{ action: 'hit', label: game.i18n.localize('FU_CLASH.Test.Hit'), default: true },
-			{ action: 'miss', label: game.i18n.localize('FU_CLASH.Test.Miss') },
-		],
-		rejectClose: false,
-	});
-	if (!outcome) return;
-	const kind = await foundry.applications.api.DialogV2.wait({
-		window: { title: game.i18n.localize('FU_CLASH.Test.Title') },
-		content: `<p>${game.i18n.localize('FU_CLASH.Test.Kind')}</p>`,
-		buttons: [
-			{ action: 'melee', label: game.i18n.localize('FU_CLASH.Test.Melee'), default: true },
-			{ action: 'stab', label: game.i18n.localize('FU_CLASH.Test.Stab') },
-			{ action: 'smash', label: game.i18n.localize('FU_CLASH.Test.Smash') },
-			{ action: 'arrow', label: game.i18n.localize('FU_CLASH.Test.Arrow') },
-			{ action: 'bullet', label: game.i18n.localize('FU_CLASH.Test.Bullet') },
-			{ action: 'thrown', label: game.i18n.localize('FU_CLASH.Test.Thrown') },
-			{ action: 'magic', label: game.i18n.localize('FU_CLASH.Test.Magic') },
-		],
-		rejectClose: false,
-	});
-	if (!kind) return;
-	return clash({
-		attacker,
-		defender,
-		outcome,
-		ranged: !['melee', 'stab', 'smash'].includes(kind),
-		projectile: ['melee', 'stab', 'smash'].includes(kind) ? undefined : kind,
-		meleeStyle: kind === 'stab' || kind === 'smash' ? kind : 'slash',
-		atkValue: outcome === 'hit' ? 14 : 6,
-		defValue: 10,
-		defKey: 'def',
-	});
+	let o = opts;
+	if (!o) {
+		const t = (k) => game.i18n.localize(`FU_CLASH.Test.${k}`);
+		const options = (keys) => keys.map((k) => `<option value="${k}">${t(k[0].toUpperCase() + k.slice(1))}</option>`).join('');
+		o = await foundry.applications.api.DialogV2.prompt({
+			window: { title: t('Title') },
+			content: `
+				<div class="form-group"><label>${t('Result')}</label><div class="form-fields"><select name="outcome"><option value="hit">${t('Hit')}</option><option value="miss">${t('Miss')}</option></select></div></div>
+				<div class="form-group"><label>${t('Kind')}</label><div class="form-fields"><select name="kind">${options(TEST_KINDS)}</select></div></div>
+				<div class="form-group"><label>${t('Critical')}</label><div class="form-fields"><input type="checkbox" name="critical"></div></div>
+				<div class="form-group"><label>${t('Fumble')}</label><div class="form-fields"><input type="checkbox" name="fumble"></div></div>`,
+			ok: {
+				label: t('Play'),
+				callback: (event, button, dialog) => {
+					const form = button?.form ?? dialog?.element?.querySelector?.('form');
+					const d = new FormData(form);
+					return { outcome: d.get('outcome'), kind: d.get('kind'), critical: d.get('critical') === 'on', fumble: d.get('fumble') === 'on' };
+				},
+			},
+			rejectClose: false,
+		});
+		if (!o) return;
+	}
+	return clash({ attacker, defender, ...testOptions(o) });
 }

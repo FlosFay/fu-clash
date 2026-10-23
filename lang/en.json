@@ -33,7 +33,7 @@
   "FU_CLASH.Settings.plateStyle.gold": "Gold (original gold bevel)",
   "FU_CLASH.Settings.rangedStyle.Name": "Different clash for ranged attacks",
   "FU_CLASH.Settings.rangedStyle.Hint": "Ranged weapons (bows, firearms, thrown) and Magic Checks do not rush in: a projectile flies and the numbers roll where it meets the defence. Turn off to make every attack a melee clash.",
-  "FU_CLASH.Test.Kind": "Which attack?",
+  "FU_CLASH.Test.Kind": "Attack",
   "FU_CLASH.Test.Melee": "Melee",
   "FU_CLASH.Test.Arrow": "Arrow",
   "FU_CLASH.Test.Bullet": "Bullet",
@@ -48,5 +48,10 @@
   "FU_CLASH.Settings.strikeEffectSmash.Name": "Smash effect (Sequencer path, optional)",
   "FU_CLASH.Settings.strikeEffectSmash.Hint": "Used instead of the main strike effect for smashes. Empty = use the main one.",
   "FU_CLASH.Test.Stab": "Stab",
-  "FU_CLASH.Test.Smash": "Smash"
+  "FU_CLASH.Test.Smash": "Smash",
+  "FU_CLASH.Test.Result": "Result",
+  "FU_CLASH.Test.Critical": "Critical",
+  "FU_CLASH.Test.Fumble": "Fumble",
+  "FU_CLASH.Test.Play": "Play",
+  "FU_CLASH.Test.Slash": "Slash"
 }

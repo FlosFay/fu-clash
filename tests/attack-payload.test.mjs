@@ -90,3 +90,13 @@ test('meleeStyles setting off = everything slashes', () => {
 	assert.equal(attack(weapon('melee', 'heavy')).meleeStyle, 'slash');
 	store.meleeStyles = true;
 });
+
+test('test macro options', async () => {
+	const { testOptions } = await import('../scripts/main.mjs');
+	const crit = testOptions({ outcome: 'hit', kind: 'smash', critical: true, fumble: true });
+	assert.deepEqual([crit.ranged, crit.meleeStyle, crit.critical, crit.fumble], [false, 'smash', true, false]);
+	const miss = testOptions({ outcome: 'miss', kind: 'arrow' });
+	assert.deepEqual([miss.outcome, miss.ranged, miss.projectile, miss.critical], ['miss', true, 'arrow', false]);
+	assert.equal(testOptions({ kind: 'nonsense' }).meleeStyle, 'slash');
+	assert.equal(testOptions().outcome, 'hit');
+});

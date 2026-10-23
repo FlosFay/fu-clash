@@ -33,7 +33,7 @@
   "FU_CLASH.Settings.plateStyle.gold": "ทอง (กรอบทองแบบเดิม)",
   "FU_CLASH.Settings.rangedStyle.Name": "ปะทะแบบพิเศษสำหรับการโจมตีระยะไกล",
   "FU_CLASH.Settings.rangedStyle.Hint": "อาวุธระยะไกล (ธนู ปืน ของขว้าง) และ Magic Check จะไม่พุ่งเข้าชน แต่ปล่อยกระสุนพุ่งไป และตัวเลขจะสุ่มตรงจุดที่กระสุนปะทะการป้องกัน ปิดเพื่อให้ทุกการโจมตีเป็นการปะทะระยะประชิด",
-  "FU_CLASH.Test.Kind": "โจมตีแบบไหน",
+  "FU_CLASH.Test.Kind": "ท่าโจมตี",
   "FU_CLASH.Test.Melee": "ระยะประชิด",
   "FU_CLASH.Test.Arrow": "ธนู",
   "FU_CLASH.Test.Bullet": "ปืน",
@@ -48,5 +48,10 @@
   "FU_CLASH.Settings.strikeEffectSmash.Name": "เอฟเฟกต์ตอนทุบ (path ใน Sequencer ไม่บังคับ)",
   "FU_CLASH.Settings.strikeEffectSmash.Hint": "ใช้แทนเอฟเฟกต์หลักเมื่อเป็นท่าทุบ เว้นว่างไว้เพื่อใช้ตัวหลัก",
   "FU_CLASH.Test.Stab": "แทง",
-  "FU_CLASH.Test.Smash": "ทุบ"
+  "FU_CLASH.Test.Smash": "ทุบ",
+  "FU_CLASH.Test.Result": "ผลการทอย",
+  "FU_CLASH.Test.Critical": "คริติคอล",
+  "FU_CLASH.Test.Fumble": "พลาดยับ",
+  "FU_CLASH.Test.Play": "เล่น",
+  "FU_CLASH.Test.Slash": "ฟัน"
 }
