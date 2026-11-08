@@ -111,10 +111,9 @@ It listens to the system hook `projectfu.events.attack`, which fires on the roll
 
 Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`, and every attack also logs which weapon type / category it read and whether it counted as melee or ranged. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
 
-## Known limits (v0.7.1)
+## Known limits (v0.8.0)
 
 - Ranged detection reads the attack's item; attacks with no item data count as melee.
-- 1-vs-1 only: attacks with several targets do not clash.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.
 - The Sequencer effect is drawn by Foundry under the clash sprites, so a big effect can be partly covered by the fighters. Not yet checked in a live world.
 - Written against the system's current source (Foundry v13/v14). Not yet tested inside a live Foundry world.

@@ -168,6 +168,7 @@ export class ClashOverlay {
 		this.k = k;
 		this.plates = [];
 		this.projectiles = [];
+		this.tethers = [];
 		this.dead = false;
 		this.root = el('div', 'fuclash-root');
 		this.dim = el('div', 'fuclash-dim', this.root);
@@ -390,6 +391,30 @@ export class ClashOverlay {
 		);
 	}
 
+	/** mark one plate as winner / loser (group clashes: every target has its own result) */
+	setResult(key, state) {
+		const plate = this.plates.find((x) => x.key === key);
+		if (!plate) return;
+		plate.node.classList.toggle('is-winner', state === 'winner');
+		plate.node.classList.toggle('is-loser', state === 'loser');
+	}
+
+	/** a thin line of light that follows two moving world positions (`from()` / `to()` return {x, y}) */
+	addTether({ from, to, color = 0xffffff }) {
+		const node = el('div', 'fuclash-tether', this.root);
+		node.style.setProperty('--c', css(color));
+		node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 * this.k, fill: 'both' });
+		const rec = { node, from, to };
+		this.tethers.push(rec);
+		this.update();
+		return rec;
+	}
+
+	removeTether(rec) {
+		this.tethers = this.tethers.filter((x) => x !== rec);
+		rec.node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 * this.k, fill: 'both' }).finished.then(() => rec.node.remove(), () => rec.node.remove());
+	}
+
 	setWinner(winnerKey) {
 		for (const p of this.plates) {
 			p.node.classList.toggle('is-winner', p.key === winnerKey);
@@ -403,6 +428,14 @@ export class ClashOverlay {
 			const pt = this.toScreen(p.world());
 			p.node.style.left = `${pt.x + p.dx}px`;
 			p.node.style.top = `${pt.y}px`;
+		}
+		for (const th of this.tethers) {
+			const a = this.toScreen(th.from());
+			const b = this.toScreen(th.to());
+			th.node.style.left = `${a.x}px`;
+			th.node.style.top = `${a.y}px`;
+			th.node.style.width = `${Math.hypot(b.x - a.x, b.y - a.y)}px`;
+			th.node.style.transform = `rotate(${(Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI}deg)`;
 		}
 		for (const pj of this.projectiles) {
 			const pt = this.toScreen(pj.pos);

@@ -100,3 +100,54 @@ test('test macro options', async () => {
 	assert.equal(testOptions({ kind: 'nonsense' }).meleeStyle, 'slash');
 	assert.equal(testOptions().outcome, 'hit');
 });
+
+// ---- multi-target attacks ----
+const mkTarget = (n, disposition = -1) => {
+	const a = { id: `t${n}` };
+	return { actor: a, tok: { document: { uuid: `T${n}`, disposition }, actor: a } };
+};
+const attackMany = (list, item = weapon('melee', 'sword'), checkType = 'accuracy') => {
+	emitted.length = 0;
+	game.user.targets = new Set(list.map((x) => x.tok));
+	on['projectfu.events.attack']({
+		actor,
+		token: A,
+		_item: item,
+		check: { result: 14, type: checkType },
+		config: { getTargetedDefense: () => 'def' },
+		targets: list.map((x, i) => ({ actor: x.actor, token: x.tok, data: { result: i % 2 === 0 ? 'hit' : 'miss', defenses: { def: 10 + i } } })),
+	});
+	return emitted[0]?.payload;
+};
+
+test('several targets become one group clash', () => {
+	const list = [mkTarget(1), mkTarget(2), mkTarget(3)];
+	const p = attackMany(list);
+	assert.equal(emitted.length, 1);
+	assert.equal(p.targets.length, 3);
+	assert.deepEqual(p.targets.map((t) => [t.uuid, t.outcome, t.defValue]), [['T1', 'hit', 10], ['T2', 'miss', 11], ['T3', 'hit', 12]]);
+	assert.equal(p.defender, undefined);
+	assert.equal(typeof p.seed, 'number');
+});
+test('group clash keeps ranged / melee style', () => {
+	const list = [mkTarget(1), mkTarget(2)];
+	assert.deepEqual([attackMany(list, weapon('ranged', 'bow')).ranged, attackMany(list, weapon('ranged', 'bow')).projectile], [true, 'arrow']);
+	assert.equal(attackMany(list, weapon('melee', 'heavy')).meleeStyle, 'smash');
+	assert.equal(attackMany(list, { name: 'Fire', system: {} }, 'magic').projectile, 'magic');
+});
+test('friendly targets drop out; one left = a normal clash', () => {
+	const p = attackMany([mkTarget(1), mkTarget(2, 1)]);
+	assert.equal(p.targets, undefined);
+	assert.equal(p.defender, 'T1');
+});
+test('two tokens of one actor stay two targets', () => {
+	const shared = { id: 'shared' };
+	const a = { actor: shared, tok: { document: { uuid: 'T1', disposition: -1 }, actor: shared } };
+	const b = { actor: shared, tok: { document: { uuid: 'T2', disposition: -1 }, actor: shared } };
+	assert.deepEqual(attackMany([a, b]).targets.map((t) => t.uuid), ['T1', 'T2']);
+});
+test('group clashes can be switched off', () => {
+	store.groupClash = false;
+	assert.equal(attackMany([mkTarget(1), mkTarget(2)]), undefined);
+	store.groupClash = true;
+});

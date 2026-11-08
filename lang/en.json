@@ -53,5 +53,8 @@
   "FU_CLASH.Test.Critical": "Critical",
   "FU_CLASH.Test.Fumble": "Fumble",
   "FU_CLASH.Test.Play": "Play",
-  "FU_CLASH.Test.Slash": "Slash"
+  "FU_CLASH.Test.Slash": "Slash",
+  "FU_CLASH.Settings.groupClash.Name": "Clash on multi-target attacks",
+  "FU_CLASH.Settings.groupClash.Hint": "An attack on several targets plays one group clash: one plate for the attacker and one per target, all numbers roll together and each result is revealed in turn. Over six targets only the plates play. Off = multi-target attacks do not clash.",
+  "FU_CLASH.Test.Mixed": "Mixed (alternating Hit / Miss)"
 }

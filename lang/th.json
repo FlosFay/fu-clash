@@ -53,5 +53,8 @@
   "FU_CLASH.Test.Critical": "คริติคอล",
   "FU_CLASH.Test.Fumble": "พลาดยับ",
   "FU_CLASH.Test.Play": "เล่น",
-  "FU_CLASH.Test.Slash": "ฟัน"
+  "FU_CLASH.Test.Slash": "ฟัน",
+  "FU_CLASH.Settings.groupClash.Name": "ปะทะเมื่อโจมตีหลายเป้าหมาย",
+  "FU_CLASH.Settings.groupClash.Hint": "การโจมตีหลายเป้าหมายจะเล่นเป็นการปะทะรวมกลุ่ม ผู้โจมตีมีกรอบเดียว เป้าหมายแต่ละตัวมีกรอบของตัวเอง ตัวเลขสุ่มพร้อมกันแล้วเฉลยผลทีละตัว ถ้ามีเกินหกเป้าหมายจะเล่นเฉพาะกรอบตัวเลข ปิดแล้วการโจมตีหลายเป้าหมายจะไม่มี Clash",
+  "FU_CLASH.Test.Mixed": "ผสม (สลับ Hit / Miss)"
 }

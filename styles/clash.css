@@ -300,6 +300,18 @@
 	opacity: 0;
 }
 
+/* group clash: a line of light between the attacker and each target while the numbers roll */
+.fuclash-tether {
+	position: absolute;
+	height: 3px;
+	margin-top: -1.5px;
+	transform-origin: 0 50%;
+	border-radius: 2px;
+	background: linear-gradient(90deg, var(--c), #fff 50%, var(--c));
+	opacity: 0.75;
+	filter: drop-shadow(0 0 5px var(--c));
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.fuclash-streaks,
 	.fuclash-mote {

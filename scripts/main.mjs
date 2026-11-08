@@ -39,6 +39,7 @@ Hooks.once('init', () => {
 			gold: 'FU_CLASH.Settings.plateStyle.gold',
 		},
 	});
+	reg('groupClash', { scope: 'world', type: Boolean, default: true });
 	reg('meleeStyles', { scope: 'world', type: Boolean, default: true });
 	reg('strikeEffectStab', { scope: 'world', type: String, default: '' });
 	reg('strikeEffectSmash', { scope: 'world', type: String, default: '' });
@@ -53,14 +54,15 @@ Hooks.once('ready', () => {
 		if (data?.type === 'clash') ClashRunner.enqueue(data.payload);
 	});
 	Hooks.on(ATTACK_EVENT, onAttack);
-	game.modules.get(MODULE_ID).api = { clash, test, ClashRunner };
+	game.modules.get(MODULE_ID).api = { clash, clashGroup, test, ClashRunner };
 });
 
 /* ---------------------------------------------------------------------- */
 
 /**
- * Called on the roller's client when the system finishes an attack.
- * Only 1-vs-1 attacks clash: the Accuracy Check result against the target's Defense decides who wins.
+ * Called on the roller's client when the system finishes an attack. Each target's Accuracy Check result against
+ * its Defense decides who wins that pairing. One usable target = a normal 1-vs-1 clash; several = a group clash
+ * (one attacker plate, one plate per target, every result revealed in turn).
  */
 function onAttack(event) {
 	// with the "debug" setting on, say in the console why an attack did not turn into a clash
@@ -68,40 +70,61 @@ function onAttack(event) {
 	try {
 		if (!game.settings.get(MODULE_ID, 'enabled')) return skip('disabled in settings');
 		const targets = event?.targets ?? [];
-		if (targets.length !== 1) return skip(`needs exactly 1 target, got ${targets.length}`);
+		if (!targets.length) return skip('no targets');
 
 		const checkType = event.check?.type ?? 'accuracy';
 		if (checkType === 'magic' && !game.settings.get(MODULE_ID, 'includeSpells')) return skip('spells are turned off');
 
-		const info = targets[0];
-		const outcome = info.data?.result;
-		if (outcome !== 'hit' && outcome !== 'miss') return skip(`no hit/miss result (got ${outcome})`);
-
 		const attacker = pickAttacker(event);
-		const defender = pickTarget(info);
 		if (!attacker?.document) return skip('attacker token not found on this scene (select it or place it on the canvas)');
-		if (!defender?.document) return skip('target token not found on this scene');
-		if (attacker === defender) return skip('attacker and target are the same token');
-		// an attack between two friendly tokens is not a clash (support spells etc.)
-		if (attacker.document.disposition > 0 && defender.document.disposition > 0) return skip('both tokens are friendly');
 
 		const defKey = event.config?.getTargetedDefense?.() ?? 'def';
+		const entries = [];
+		const used = new Set();
+		for (const info of targets) {
+			const outcome = info.data?.result;
+			if (outcome !== 'hit' && outcome !== 'miss') {
+				skip(`no hit/miss result (got ${outcome})`);
+				continue;
+			}
+			const defender = pickTarget(info, used);
+			if (!defender?.document) {
+				skip('target token not found on this scene');
+				continue;
+			}
+			if (attacker === defender) {
+				skip('attacker and target are the same token');
+				continue;
+			}
+			// an attack between two friendly tokens is not a clash (support spells etc.)
+			if (attacker.document.disposition > 0 && defender.document.disposition > 0) {
+				skip('both tokens are friendly');
+				continue;
+			}
+			used.add(defender);
+			entries.push({ defender, outcome, defValue: info.data?.defenses?.[defKey] ?? info.data?.[defKey], defKey });
+		}
+		if (!entries.length) return;
+		if (entries.length > 1 && !game.settings.get(MODULE_ID, 'groupClash')) return skip(`${entries.length} targets and group clashes are turned off`);
+
 		const { ranged, projectile, meleeStyle } = describeAttack(event, checkType);
 		const useRanged = ranged && game.settings.get(MODULE_ID, 'rangedStyle');
-		clash({
+		const common = {
 			attacker,
-			defender,
-			outcome,
 			atkValue: event.check?.result ?? event.result,
-			defValue: info.data?.defenses?.[defKey] ?? info.data?.[defKey],
-			defKey,
 			critical: !!event.check?.critical,
 			fumble: !!event.check?.fumble,
 			checkType,
 			ranged: useRanged,
 			projectile: useRanged ? projectile : undefined,
 			meleeStyle: !useRanged && game.settings.get(MODULE_ID, 'meleeStyles') ? meleeStyle ?? 'slash' : 'slash',
-		});
+		};
+		if (entries.length === 1) {
+			const [e] = entries;
+			clash({ ...common, defender: e.defender, outcome: e.outcome, defValue: e.defValue, defKey: e.defKey });
+		} else {
+			clashGroup({ ...common, targets: entries });
+		}
 	} catch (err) {
 		console.error(`${MODULE_ID} | failed to start clash`, err);
 	}
@@ -152,9 +175,10 @@ function pickAttacker(event) {
 	return own ?? event.token ?? event.source?.token ?? null;
 }
 
-function pickTarget(info) {
-	const targeted = [...game.user.targets].find((t) => t.actor === info.actor || t.actor?.uuid === info.data?.uuid);
-	return targeted ?? info.token ?? null;
+/** `used` holds the tokens already taken by earlier targets, so two tokens of one linked actor stay two targets */
+function pickTarget(info, used = new Set()) {
+	const targeted = [...game.user.targets].find((t) => !used.has(t) && (t.actor === info.actor || t.actor?.uuid === info.data?.uuid));
+	return targeted ?? (info.token && !used.has(info.token) ? info.token : null);
 }
 
 /* ---------------------------------------------------------------------- */
@@ -196,6 +220,30 @@ export function clash({ attacker, defender, outcome, atkValue, defValue, defKey 
 	return ClashRunner.enqueue(payload);
 }
 
+/**
+ * Public API: one attack on several targets, played as one group clash on every connected client.
+ * Takes the same options as {@link clash} but `targets` replaces defender / outcome / defValue / defKey.
+ * @param {object} o
+ * @param {Token} o.attacker
+ * @param {{defender: Token, outcome: 'hit'|'miss', defValue?: number, defKey?: 'def'|'mdef'}[]} o.targets
+ */
+export function clashGroup({ attacker, targets, atkValue, critical = false, fumble = false, checkType = 'accuracy', ranged = false, projectile, meleeStyle = 'slash' }) {
+	const payload = {
+		attacker: attacker.document.uuid,
+		targets: targets.map((t) => ({ uuid: t.defender.document.uuid, outcome: t.outcome, defValue: t.defValue, defKey: t.defKey ?? 'def' })),
+		atkValue,
+		critical,
+		fumble,
+		checkType,
+		ranged: !!ranged,
+		projectile: ranged ? projectile ?? 'arrow' : undefined,
+		meleeStyle: ranged ? undefined : meleeStyle,
+		seed: Math.floor(Math.random() * 2 ** 32),
+	};
+	game.socket.emit(SOCKET, { type: 'clash', payload });
+	return ClashRunner.enqueue(payload);
+}
+
 const TEST_KINDS = ['slash', 'stab', 'smash', 'arrow', 'bullet', 'thrown', 'magic'];
 const MELEE_TEST_KINDS = ['slash', 'stab', 'smash'];
 
@@ -220,15 +268,17 @@ export function testOptions({ outcome = 'hit', kind = 'slash', critical = false,
 /**
  * GM / dev helper: select the attacker, target the defender, then run `game.modules.get('fu-clash').api.test()`.
  * It opens a small form (result, attack kind, critical, fumble). Pass options to skip the form, e.g.
- * `api.test({ outcome: 'hit', kind: 'smash', critical: true })`; kind is slash | stab | smash | arrow | bullet | thrown | magic.
+ * `api.test({ outcome: 'hit', kind: 'smash', critical: true })`. Target several tokens to preview a group clash (outcome may be 'mixed'); kind is slash | stab | smash | arrow | bullet | thrown | magic.
  */
 export async function test(opts) {
 	const attacker = canvas.tokens.controlled[0];
-	const defender = [...game.user.targets][0];
+	const defenders = [...game.user.targets];
+	const defender = defenders[0];
 	if (!attacker || !defender) {
 		ui.notifications.warn(game.i18n.localize('FU_CLASH.Test.NeedTokens'));
 		return;
 	}
+	const many = defenders.length > 1;
 	let o = opts;
 	if (!o) {
 		const t = (k) => game.i18n.localize(`FU_CLASH.Test.${k}`);
@@ -236,7 +286,7 @@ export async function test(opts) {
 		o = await foundry.applications.api.DialogV2.prompt({
 			window: { title: t('Title') },
 			content: `
-				<div class="form-group"><label>${t('Result')}</label><div class="form-fields"><select name="outcome"><option value="hit">${t('Hit')}</option><option value="miss">${t('Miss')}</option></select></div></div>
+				<div class="form-group"><label>${t('Result')}</label><div class="form-fields"><select name="outcome"><option value="hit">${t('Hit')}</option><option value="miss">${t('Miss')}</option>${many ? `<option value="mixed">${t('Mixed')}</option>` : ''}</select></div></div>
 				<div class="form-group"><label>${t('Kind')}</label><div class="form-fields"><select name="kind">${options(TEST_KINDS)}</select></div></div>
 				<div class="form-group"><label>${t('Critical')}</label><div class="form-fields"><input type="checkbox" name="critical"></div></div>
 				<div class="form-group"><label>${t('Fumble')}</label><div class="form-fields"><input type="checkbox" name="fumble"></div></div>`,
@@ -252,5 +302,14 @@ export async function test(opts) {
 		});
 		if (!o) return;
 	}
-	return clash({ attacker, defender, ...testOptions(o) });
+	const base = testOptions(o);
+	if (!many) return clash({ attacker, defender, ...base });
+	// several targets: one group clash; "mixed" alternates hit / miss (hit first)
+	const outcomes = defenders.map((_, i) => (o.outcome === 'mixed' ? (i % 2 === 0 ? 'hit' : 'miss') : base.outcome));
+	const { outcome, defValue, defKey, ...common } = base;
+	return clashGroup({
+		attacker,
+		...common,
+		targets: defenders.map((d, i) => ({ defender: d, outcome: outcomes[i], defValue: 8 + ((i * 5) % 9), defKey })),
+	});
 }

@@ -5,6 +5,9 @@ const MODULE_ID = 'fu-clash';
 const setting = (key) => game.settings.get(MODULE_ID, key);
 
 /** Prismatic Reflections: allies are cool light, enemies crimson, everyone else soft violet */
+/** above this many targets a group clash only plays the plates (no proxies / camera move) */
+const MAX_GROUP = 6;
+
 const COLORS = { ally: 0x9ec5ff, enemy: 0xff6b8b, other: 0xd6c2ff };
 const sideTheme = (token) => {
 	const d = token.document?.disposition;
@@ -133,6 +136,7 @@ export class ClashRunner {
 
 	async play() {
 		const { p } = this;
+		if (p.targets) return this.#playGroup();
 		if (!canvas?.ready || !canvas.scene) return;
 
 		const [aDoc, dDoc] = await Promise.all([fromUuid(p.attacker), fromUuid(p.defender)]);
@@ -176,7 +180,7 @@ export class ClashRunner {
 
 		try {
 			// both plates start as "?" and only reveal their numbers when the fighters lock together
-			const plateA = this.overlay.addPlate({
+			this.overlay.addPlate({
 				key: 'A',
 				color: sA.color,
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
@@ -515,6 +519,17 @@ export class ClashRunner {
 			}
 		}
 		const fx = this.#sequencerStrike(W, L, style);
+		await this.#impact(style, W, L, dir, fx);
+		if (!ranged) await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
+		if (fx) await Promise.race([fx, new Promise((res) => setTimeout(res, 6000))]);
+		await this.wait(120);
+	}
+
+	/**
+	 * The moment a strike lands on `L`: the style's built-in effect (unless a Sequencer effect `fx` is playing),
+	 * the burst, the board shake and the hit tint. `shakeScale` lets group clashes tone the shake down.
+	 */
+	async #impact(style, W, L, dir, fx, shakeScale = 1) {
 		if (!fx) {
 			if (style === 'stab') {
 				this.overlay.thrust(W.pos, L.pos, { color: W.color });
@@ -528,16 +543,12 @@ export class ClashRunner {
 				if (this.p.critical) this.overlay.slash(L.pos, { angle: -angle, color: W.color, delay: 90 });
 			}
 		}
-		const impactDelay = style === 'smash' && !fx ? 130 : 0;
-		if (impactDelay) await this.wait(impactDelay);
+		if (style === 'smash' && !fx) await this.wait(130);
 		this.overlay.burst(L.pos, { power: fx ? 0.35 : style === 'smash' ? 0.9 : style === 'stab' ? 0.45 : 0.6, color: W.color, theme: W.theme });
-		if (style === 'smash') this.overlay.flash(0.4);
-		this.overlay.shake(style === 'smash' ? 1 : style === 'stab' ? 0.4 : 0.5);
+		if (style === 'smash') this.overlay.flash(0.4 * shakeScale);
+		this.overlay.shake((style === 'smash' ? 1 : style === 'stab' ? 0.4 : 0.5) * shakeScale);
 		L.sprite.tint = 0xffc8d4;
 		setTimeout(() => !L.sprite.destroyed && (L.sprite.tint = 0xffffff), 130 * this.k);
-		if (!ranged) await this.tween(230, (t) => this.#moveTo(W, lunge, from, t), Ease.inOutCubic);
-		if (fx) await Promise.race([fx, new Promise((res) => setTimeout(res, 6000))]);
-		await this.wait(120);
 	}
 
 	/**
@@ -571,8 +582,356 @@ export class ClashRunner {
 		}
 	}
 
-	async #cleanup(A, D) {
-		for (const t of [A, D]) {
+	/** zoom (or zoom out) so that every fighter and the plates above them fit on screen */
+	async #frame(sides) {
+		if (!setting('zoom') || typeof canvas.animatePan !== 'function') return;
+		const st = canvas.stage;
+		this.view = { x: st.pivot.x, y: st.pivot.y, scale: st.scale.x };
+		const grid = canvas.grid.size;
+		let x0 = Infinity;
+		let y0 = Infinity;
+		let x1 = -Infinity;
+		let y1 = -Infinity;
+		for (const s of sides) {
+			const r = s.size / 2 + grid * 0.5;
+			x0 = Math.min(x0, s.center0.x - r);
+			x1 = Math.max(x1, s.center0.x + r);
+			y0 = Math.min(y0, s.center0.y - r - grid * 1.1); // room for the plates
+			y1 = Math.max(y1, s.center0.y + r);
+		}
+		const fit = Math.min(window.innerWidth / (x1 - x0), window.innerHeight / (y1 - y0)) * 0.9;
+		const scale = Math.max(0.1, Math.min(this.view.scale * 1.3, Math.max(this.view.scale, 2), fit));
+		try {
+			await canvas.animatePan({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale, duration: 350 * this.k });
+		} catch (err) {
+			console.warn(`${MODULE_ID} | camera zoom failed`, err);
+		}
+	}
+
+	/**
+	 * One attack on several targets. The attacker has a single plate, every target has its own; all numbers roll
+	 * at the same time and are revealed one after another. Hits take the strike (and are knocked back), misses
+	 * deflect it. Melee: the attacker steps toward the group and a line of light links it to each target. Ranged:
+	 * one projectile flies to each target. More than MAX_GROUP targets: only the plates play (no proxies, no camera).
+	 */
+	async #playGroup() {
+		const { p } = this;
+		if (!canvas?.ready || !canvas.scene) return;
+		const aDoc = await fromUuid(p.attacker);
+		const A = aDoc?.object;
+		if (!A?.mesh || aDoc.parent?.id !== canvas.scene.id || !A.visible) return;
+		if (!game.user.isGM && aDoc.hidden) return;
+
+		const found = [];
+		for (const t of p.targets ?? []) {
+			const doc = await fromUuid(t.uuid);
+			const tok = doc?.object;
+			if (!tok?.mesh || doc.parent?.id !== canvas.scene.id || !tok.visible) continue;
+			if (!game.user.isGM && doc.hidden) continue;
+			found.push({ ...t, token: tok });
+		}
+		if (!found.length) return;
+
+		const lite = found.length > MAX_GROUP;
+		const grid = canvas.grid.size;
+		const power = p.critical ? 1.8 : 1;
+		const style = p.ranged ? 'ranged' : p.meleeStyle ?? 'slash';
+		const sA = lite ? this.#liteSide('A', A) : this.#makeSide('A', A);
+		const sTs = found.map((t, i) => Object.assign(lite ? this.#liteSide(`D${i}`, t.token) : this.#makeSide(`D${i}`, t.token), { hit: t.outcome === 'hit', defValue: t.defValue, defKey: t.defKey }));
+
+		this.layer = new PIXI.Container();
+		this.layer.sortableChildren = true;
+		if (!lite) {
+			sA.sprite.zIndex = 2;
+			this.layer.addChild(sA.sprite, ...sTs.map((s) => s.sprite));
+			canvas.stage.addChild(this.layer);
+		}
+		this.overlay = new ClashOverlay({ k: this.k });
+		this.view = null;
+
+		const tokens = [A, ...found.map((t) => t.token)];
+		const onTeardown = Hooks.on('canvasTearDown', () => this.abort());
+		const watchdog = setTimeout(() => this.abort(), 30000);
+		const frame = () => {
+			if (!lite) for (const t of tokens) if (t.mesh && !t.mesh.destroyed) t.mesh.renderable = false;
+			this.overlay?.update();
+			this.raf = requestAnimationFrame(frame);
+		};
+		frame();
+
+		try {
+			// geometry: direction attacker -> every target, and toward the middle of the group
+			const A0 = sA.center0;
+			const unit = (a, b) => {
+				const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+				return { x: (b.x - a.x) / d, y: (b.y - a.y) / d, d };
+			};
+			const centroid = { x: sTs.reduce((n, s) => n + s.center0.x, 0) / sTs.length, y: sTs.reduce((n, s) => n + s.center0.y, 0) / sTs.length };
+			const uc = unit(A0, centroid);
+			const along = (o, u, d) => ({ x: o.x + u.x * d, y: o.y + u.y * d });
+			const rand = seededRandom(p.seed);
+			for (const s of sTs) {
+				s.u = unit(A0, s.center0);
+				s.ric = ricochet(s.u, rand); // drawn in target order so every client bounces the same way
+			}
+
+			const plateA = this.overlay.addPlate({
+				key: 'A',
+				color: sA.color,
+				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
+				value: '?',
+				theme: sA.theme,
+				style: setting('plateStyle'),
+				tag: p.critical ? game.i18n.localize('FU_CLASH.Critical') : p.fumble ? game.i18n.localize('FU_CLASH.Fumble') : '',
+				world: () => ({ x: sA.pos.x, y: sA.pos.y - sA.size / 2 - 6 }),
+			});
+			for (const s of sTs) {
+				this.overlay.addPlate({
+					key: s.id,
+					color: s.color,
+					label: s.defKey === 'mdef' ? 'M.DEF' : 'DEF',
+					value: '?',
+					theme: s.theme,
+					style: setting('plateStyle'),
+					world: () => ({ x: s.pos.x, y: s.pos.y - s.size / 2 - 6 }),
+				});
+			}
+
+			if (!lite) await Promise.all([this.#frame([sA, ...sTs]), this.wait(320)]);
+			else await this.wait(250);
+			if (this.aborted) return;
+
+			const rollMs = p.critical ? 1100 : 900;
+			const tethers = [];
+			let aHome = A0; // where the attacker stands during the roll
+
+			if (!lite && p.ranged) {
+				// 1) draw back, then loose one projectile per target
+				const drawn = along(A0, uc, -grid * 0.14);
+				await this.tween(260, (t) => this.#moveTo(sA, A0, drawn, t), Ease.outCubic);
+				const kind = p.projectile ?? 'arrow';
+				for (const s of sTs) {
+					const spawn = along(A0, s.u, sA.size * 0.55);
+					const front = along(s.center0, s.u, -s.size * 0.3);
+					s.front = front;
+					s.hold = { x: (spawn.x + front.x) / 2, y: (spawn.y + front.y) / 2 };
+					const angle = (Math.atan2(s.u.y, s.u.x) * 180) / Math.PI;
+					const proj = this.overlay.addProjectile({ kind, color: sA.color, theme: sA.theme, pos: spawn, angle });
+					proj.trail = 1;
+					if (kind !== 'magic') this.overlay.muzzle(spawn, angle, { color: sA.color, size: kind === 'bullet' ? 0.8 : 0.45 });
+					s.proj = proj;
+					s.spawn = spawn;
+				}
+				await Promise.all([
+					this.tween(150, (t) => this.#moveTo(sA, drawn, A0, t), Ease.outCubic),
+					this.tween(
+						300,
+						(t) => {
+							for (const s of sTs) s.proj.pos = { x: mix(s.spawn.x, s.hold.x, t), y: mix(s.spawn.y, s.hold.y, t) };
+						},
+						Ease.outQuart,
+					),
+				]);
+				for (const s of sTs) s.proj.trail = 0.25;
+			} else if (!lite) {
+				// 1) melee: the attacker steps toward the group while a line of light reaches each target
+				const nearest = Math.min(...sTs.map((s) => s.u.d));
+				const step = Math.min(grid * 0.6, Math.max(0, nearest * 0.4));
+				const stepTo = along(A0, uc, step);
+				let n = 0;
+				await this.tween(
+					260,
+					(t) => {
+						this.#moveTo(sA, A0, stepTo, t);
+						if (n++ % 3 === 0) this.#ghost(sA);
+					},
+					Ease.inCubic,
+				);
+				aHome = stepTo;
+				for (const s of sTs) {
+					s.hold = { x: (stepTo.x + s.center0.x) / 2, y: (stepTo.y + s.center0.y) / 2 };
+					tethers.push(this.overlay.addTether({ from: () => sA.pos, to: () => s.pos, color: sA.color }));
+				}
+			}
+			if (this.aborted) return;
+
+			// 2) the numbers roll everywhere at once; the targets settle one after another
+			if (!lite) {
+				this.overlay.burst(sTs[0].hold ?? centroid, { power: 0.5, color: 0xffffff });
+				for (const s of sTs) this.overlay.ring(s.hold, { color: s.color, size: 0.9 });
+				this.overlay.shake(0.45);
+			}
+			const tremble = grid * 0.03;
+			const lockMs = rollMs + 300 + sTs.length * 110;
+			await Promise.all([
+				this.overlay.roll('A', p.atkValue, rollMs),
+				...sTs.map((s, i) => this.overlay.roll(s.id, s.defValue, rollMs + 150 + i * 110)),
+				this.tween(lockMs, (t) => {
+					if (lite) return;
+					const j = tremble * (1 - t * 0.5);
+					for (const s of sTs) {
+						this.#place(s, s.center0.x + (Math.random() * 2 - 1) * j, s.center0.y + (Math.random() * 2 - 1) * j);
+						if (s.proj) s.proj.pos = { x: s.hold.x + (Math.random() * 2 - 1) * j, y: s.hold.y + (Math.random() * 2 - 1) * j };
+					}
+				}),
+			]);
+			for (const s of sTs) {
+				if (!lite) this.#place(s, s.center0.x, s.center0.y);
+				if (s.proj) s.proj.pos = { ...s.hold };
+			}
+			if (this.aborted) return;
+
+			// 3) reveal: one flash for the whole attack, then each target's result a beat apart
+			const anyHit = sTs.some((s) => s.hit);
+			this.overlay.flash(power);
+			this.overlay.shake(power * 0.7);
+			this.overlay.setResult('A', anyHit ? 'winner' : 'loser');
+			for (const th of tethers) this.overlay.removeTether(th);
+			await this.wait(this.p.critical ? 170 : 110); // hit-stop
+
+			const crowd = Math.max(1, Math.sqrt(sTs.length));
+			// the attacker's lunge (melee) happens once, toward the group, if anything is hit
+			const lunge = async () => {
+				if (lite || p.ranged || !anyHit) return;
+				const reach = { slash: 0.18, stab: 0.3, smash: 0.2 }[style] ?? 0.18;
+				const to = along(aHome, uc, grid * reach);
+				await this.tween(90, (t) => this.#moveTo(sA, aHome, to, t), Ease.outCubic);
+				await this.wait(260);
+				await this.tween(230, (t) => this.#moveTo(sA, to, aHome, t), Ease.inOutCubic);
+			};
+			const results = sTs.map(async (s, i) => {
+				await this.wait(i * 90);
+				if (this.aborted) return;
+				this.overlay.setResult(s.id, s.hit ? 'loser' : 'winner');
+				if (lite) {
+					if (s.hit) this.overlay.burst(s.pos, { power: 0.5, color: sA.color, theme: sA.theme });
+					return;
+				}
+				await (s.hit ? this.#groupHit(sA, s, style, crowd) : this.#groupMiss(sA, s, style, crowd));
+			});
+			await Promise.all([lunge(), ...results]);
+			if (this.aborted) return;
+
+			// 4) the attacker goes home
+			if (!lite && aHome !== A0) await this.tween(300, (t) => this.#moveTo(sA, aHome, A0, t), Ease.inOutCubic);
+			await this.wait(lite ? 700 : 200);
+		} finally {
+			clearTimeout(watchdog);
+			Hooks.off('canvasTearDown', onTeardown);
+			cancelAnimationFrame(this.raf);
+			await this.#cleanup(...tokens);
+		}
+	}
+
+	/** a target that was hit: the shot carries on / the strike lands, the custom hook gets a chance, knock-back */
+	async #groupHit(sA, s, style, crowd) {
+		const ranged = this.p.ranged;
+		const grid = canvas.grid.size;
+		const dir = s.u;
+		if (ranged && s.proj) {
+			s.proj.trail = 1;
+			await this.tween(150, (t) => (s.proj.pos = { x: mix(s.hold.x, s.front.x, t), y: mix(s.hold.y, s.front.y, t) }), Ease.inCubic);
+			this.overlay.removeProjectile(s.proj);
+			s.proj = null;
+		}
+		if (this.aborted) return;
+		const ctx = {
+			ranged,
+			projectile: ranged ? this.p.projectile : undefined,
+			style: ranged ? undefined : style,
+			group: true,
+			outcome: 'hit',
+			hit: true,
+			critical: !!this.p.critical,
+			fumble: !!this.p.fumble,
+			attacker: sA.token,
+			defender: s.token,
+			winner: sA.token,
+			loser: s.token,
+			handled: false,
+			promises: [],
+		};
+		Hooks.callAll('fu-clash.attackAnimation', ctx);
+		const knock = (async () => {
+			const away = { x: s.center0.x + dir.x * grid * 0.28, y: s.center0.y + dir.y * grid * 0.28 };
+			const tilt = (dir.x >= 0 ? 1 : -1) * 0.22;
+			await this.tween(150, (t) => {
+				this.#moveTo(s, s.center0, away, t);
+				s.sprite.rotation = s.rot0 + tilt * t;
+			}, Ease.outCubic);
+			await this.tween(320, (t) => {
+				this.#moveTo(s, away, s.center0, t);
+				s.sprite.rotation = s.rot0 + tilt * (1 - t);
+			}, Ease.inOutCubic);
+			s.sprite.rotation = s.rot0;
+		})();
+		if (ctx.handled) {
+			await Promise.race([Promise.allSettled(ctx.promises), new Promise((res) => setTimeout(res, 8000))]);
+			await knock;
+			return;
+		}
+		const fx = this.#sequencerStrike(sA, s, ranged ? 'ranged' : style);
+		await Promise.all([this.#impact(ranged ? 'ranged' : style, sA, s, dir, fx, 1 / crowd), knock]);
+		if (fx) await Promise.race([fx, new Promise((res) => setTimeout(res, 6000))]);
+	}
+
+	/** a target that was missed: it deflects (a ranged shot ricochets away, spinning, then breaks) */
+	async #groupMiss(sA, s, style, crowd) {
+		const ranged = this.p.ranged;
+		const grid = canvas.grid.size;
+		const u = s.u;
+		const side = u.x >= 0 ? 1 : -1;
+		const front = s.front ?? { x: s.center0.x - u.x * s.size * 0.3, y: s.center0.y - u.y * s.size * 0.3 };
+		if (ranged && s.proj) {
+			s.proj.trail = 1;
+			await this.tween(150, (t) => (s.proj.pos = { x: mix(s.hold.x, front.x, t), y: mix(s.hold.y, front.y, t) }), Ease.inCubic);
+		}
+		if (this.aborted) return;
+		this.overlay.ring(front, { size: 1.15, color: s.color });
+		this.overlay.burst(front, { power: 0.55, color: s.color, theme: s.theme });
+		this.overlay.slash(front, { angle: side > 0 ? -55 : 55, color: s.color });
+		this.overlay.shake(0.45 / crowd);
+		const swat = (async () => {
+			const back = { x: s.center0.x - u.x * grid * 0.12, y: s.center0.y - u.y * grid * 0.12 };
+			await this.tween(90, (t) => {
+				this.#moveTo(s, s.center0, back, t);
+				s.sprite.rotation = s.rot0 - side * 0.2 * t;
+			}, Ease.outCubic);
+			await this.tween(260, (t) => {
+				this.#moveTo(s, back, s.center0, t);
+				s.sprite.rotation = s.rot0 - side * 0.2 * (1 - t);
+			}, Ease.inOutCubic);
+			s.sprite.rotation = s.rot0;
+		})();
+		if (ranged && s.proj) {
+			const proj = s.proj;
+			const { dir: v, dist } = s.ric;
+			const away = { x: front.x + v.x * grid * dist, y: front.y + v.y * grid * dist };
+			proj.angle = (Math.atan2(v.y, v.x) * 180) / Math.PI;
+			await Promise.all([
+				this.tween(420, (t) => {
+					proj.pos = { x: mix(front.x, away.x, t), y: mix(front.y, away.y, t) };
+					proj.trail = 1 - t * 0.6;
+				}, Ease.outCubic),
+				swat,
+			]);
+			if (this.aborted) return;
+			this.overlay.shatterProjectile(proj, { power: 0.7 });
+			s.proj = null;
+		} else {
+			await swat;
+		}
+	}
+
+	/** stand-in for a fighter when there are too many targets for proxies: only positions, no sprite */
+	#liteSide(id, token) {
+		const c = token.center;
+		const size = Math.max(Math.abs(token.mesh?.width ?? canvas.grid.size), Math.abs(token.mesh?.height ?? canvas.grid.size));
+		return { id, token, sprite: null, center0: { x: c.x, y: c.y }, pos: { x: c.x, y: c.y }, size, color: sideColor(token), theme: sideTheme(token) };
+	}
+
+	async #cleanup(...tokens) {
+		for (const t of tokens) {
 			try {
 				if (t?.mesh && !t.mesh.destroyed) t.mesh.renderable = true;
 			} catch {
