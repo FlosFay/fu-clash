@@ -281,13 +281,23 @@ export class ClashOverlay {
 		return new Promise((resolve) => {
 			const step = (now) => {
 				if (this.dead) return resolve();
-				if (now - t0 >= dur) {
-					settle();
+				try {
+					if (now - t0 >= dur) {
+						settle();
+						return resolve();
+					}
+					if (now - last >= 55) {
+						show(Math.floor(Math.random() * (hi + 1)));
+						last = now;
+					}
+				} catch (err) {
+					console.error('fu-clash | number roll failed', err);
+					try {
+						show(finalValue ?? '?');
+					} catch {
+						/* plate already gone */
+					}
 					return resolve();
-				}
-				if (now - last >= 55) {
-					show(Math.floor(Math.random() * (hi + 1)));
-					last = now;
 				}
 				requestAnimationFrame(step);
 			};

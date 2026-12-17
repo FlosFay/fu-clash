@@ -26,7 +26,7 @@ export class ClashRunner {
 	/** Clashes are queued so two attacks in quick succession do not overlap */
 	static enqueue(payload) {
 		ClashRunner.#chain = ClashRunner.#chain
-			.then(() => new ClashRunner(payload).play())
+			.then(() => new ClashRunner(payload).run())
 			.catch((err) => console.error(`${MODULE_ID} |`, err));
 		return ClashRunner.#chain;
 	}
@@ -38,8 +38,42 @@ export class ClashRunner {
 		this.ghosts = new Set();
 	}
 
+	/**
+	 * Plays the clash and always comes back: whatever goes wrong (an exception, a camera pan or animation that never
+	 * finishes) the fighters are un-hidden, the overlay is removed and the queue moves on to the next clash.
+	 */
+	async run() {
+		const job = this.play().catch((err) => console.error(`${MODULE_ID} |`, err));
+		const forced = new Promise((res) => (this.forceStop = res));
+		await Promise.race([job, forced]);
+		await this.#finish();
+	}
+
 	abort() {
 		this.aborted = true;
+		// if play() does not wind down by itself shortly after an abort, stop waiting for it
+		setTimeout(() => this.forceStop?.(), 1500);
+	}
+
+	/** release everything that was taken; safe to call more than once */
+	async #finish() {
+		if (this.finished) return;
+		this.finished = true;
+		clearTimeout(this.watchdog);
+		if (this.onTeardown != null) Hooks.off('canvasTearDown', this.onTeardown);
+		cancelAnimationFrame(this.raf);
+		await this.#cleanup(...(this.tokens ?? []));
+	}
+
+	/** camera pan that can never hang: gives up shortly after it should have ended */
+	async #pan(opts) {
+		let timer;
+		const limit = new Promise((res) => (timer = setTimeout(res, (opts.duration ?? 0) + 1500)));
+		try {
+			await Promise.race([Promise.resolve(canvas.animatePan(opts)).catch(() => {}), limit]);
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 
 	wait(ms) {
@@ -53,7 +87,14 @@ export class ClashRunner {
 			const step = (now) => {
 				if (this.aborted) return resolve();
 				const t = Math.min(1, (now - t0) / dur);
-				onUpdate(ease(t), t);
+				try {
+					onUpdate(ease(t), t);
+				} catch (err) {
+					// an error inside an animation step must not leave the clash hanging
+					console.error(`${MODULE_ID} | animation step failed, stopping the clash`, err);
+					this.aborted = true;
+					return resolve();
+				}
 				if (t < 1) requestAnimationFrame(step);
 				else resolve();
 			};
@@ -126,7 +167,7 @@ export class ClashRunner {
 		this.view = { x: st.pivot.x, y: st.pivot.y, scale: st.scale.x };
 		const scale = Math.min(this.view.scale * 1.3, Math.max(this.view.scale, 2));
 		try {
-			await canvas.animatePan({ x: mid.x, y: mid.y, scale, duration: 350 * this.k });
+			await this.#pan({ x: mid.x, y: mid.y, scale, duration: 350 * this.k });
 		} catch (err) {
 			console.warn(`${MODULE_ID} | camera zoom failed`, err);
 		}
@@ -165,22 +206,30 @@ export class ClashRunner {
 		this.overlay = new ClashOverlay({ k: this.k });
 		this.view = null;
 
-		const onTeardown = Hooks.on('canvasTearDown', () => this.abort());
-		const watchdog = setTimeout(() => this.abort(), 25000);
+		this.tokens = [A, D];
+		this.onTeardown = Hooks.on('canvasTearDown', () => this.abort());
+		this.watchdog = setTimeout(() => {
+			console.warn(`${MODULE_ID} | clash took too long, stopping it`);
+			this.abort();
+		}, 25000);
 
 		// keep the real meshes hidden even if something refreshes the token while we play,
 		// and keep the DOM plates glued to their sprites
 		const frame = () => {
-			A.mesh.renderable = false;
-			D.mesh.renderable = false;
-			this.overlay?.update();
+			try {
+				if (A.mesh && !A.mesh.destroyed) A.mesh.renderable = false;
+				if (D.mesh && !D.mesh.destroyed) D.mesh.renderable = false;
+				this.overlay?.update();
+			} catch (err) {
+				console.warn(`${MODULE_ID} | frame update failed`, err);
+			}
 			this.raf = requestAnimationFrame(frame);
 		};
 		frame();
 
 		try {
 			// both plates start as "?" and only reveal their numbers when the fighters lock together
-			this.overlay.addPlate({
+			const plateA = this.overlay.addPlate({
 				key: 'A',
 				color: sA.color,
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
@@ -287,10 +336,7 @@ export class ClashRunner {
 			// 6) winner goes home
 			await this.tween(320, (t) => this.#moveTo(W, plan.winnerFinal, plan.winnerOrigin, t), Ease.inOutCubic);
 		} finally {
-			clearTimeout(watchdog);
-			Hooks.off('canvasTearDown', onTeardown);
-			cancelAnimationFrame(this.raf);
-			await this.#cleanup(A, D);
+			await this.#finish();
 		}
 	}
 
@@ -602,7 +648,7 @@ export class ClashRunner {
 		const fit = Math.min(window.innerWidth / (x1 - x0), window.innerHeight / (y1 - y0)) * 0.9;
 		const scale = Math.max(0.1, Math.min(this.view.scale * 1.3, Math.max(this.view.scale, 2), fit));
 		try {
-			await canvas.animatePan({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale, duration: 350 * this.k });
+			await this.#pan({ x: (x0 + x1) / 2, y: (y0 + y1) / 2, scale, duration: 350 * this.k });
 		} catch (err) {
 			console.warn(`${MODULE_ID} | camera zoom failed`, err);
 		}
@@ -650,11 +696,19 @@ export class ClashRunner {
 		this.view = null;
 
 		const tokens = [A, ...found.map((t) => t.token)];
-		const onTeardown = Hooks.on('canvasTearDown', () => this.abort());
-		const watchdog = setTimeout(() => this.abort(), 30000);
+		this.tokens = tokens;
+		this.onTeardown = Hooks.on('canvasTearDown', () => this.abort());
+		this.watchdog = setTimeout(() => {
+			console.warn(`${MODULE_ID} | group clash took too long, stopping it`);
+			this.abort();
+		}, 30000);
 		const frame = () => {
-			if (!lite) for (const t of tokens) if (t.mesh && !t.mesh.destroyed) t.mesh.renderable = false;
-			this.overlay?.update();
+			try {
+				if (!lite) for (const t of tokens) if (t.mesh && !t.mesh.destroyed) t.mesh.renderable = false;
+				this.overlay?.update();
+			} catch (err) {
+				console.warn(`${MODULE_ID} | frame update failed`, err);
+			}
 			this.raf = requestAnimationFrame(frame);
 		};
 		frame();
@@ -675,7 +729,7 @@ export class ClashRunner {
 				s.ric = ricochet(s.u, rand); // drawn in target order so every client bounces the same way
 			}
 
-			const plateA = this.overlay.addPlate({
+			this.overlay.addPlate({
 				key: 'A',
 				color: sA.color,
 				label: p.checkType === 'magic' ? 'MAG' : 'ACC',
@@ -816,10 +870,7 @@ export class ClashRunner {
 			if (!lite && aHome !== A0) await this.tween(300, (t) => this.#moveTo(sA, aHome, A0, t), Ease.inOutCubic);
 			await this.wait(lite ? 700 : 200);
 		} finally {
-			clearTimeout(watchdog);
-			Hooks.off('canvasTearDown', onTeardown);
-			cancelAnimationFrame(this.raf);
-			await this.#cleanup(...tokens);
+			await this.#finish();
 		}
 	}
 
@@ -948,8 +999,12 @@ export class ClashRunner {
 		const jobs = [];
 		if (this.overlay) jobs.push(this.aborted ? Promise.resolve(this.overlay.kill()) : this.overlay.destroy());
 		if (this.view && canvas?.ready && typeof canvas.animatePan === 'function') {
-			jobs.push(canvas.animatePan({ ...this.view, duration: 450 * this.k }).catch(() => {}));
+			jobs.push(this.#pan({ ...this.view, duration: 450 * this.k }));
 		}
-		await Promise.all(jobs);
+		// never wait longer than a couple of seconds for the clean-up animations
+		let timer;
+		await Promise.race([Promise.all(jobs), new Promise((res) => (timer = setTimeout(res, 3000)))]);
+		clearTimeout(timer);
+		this.overlay?.kill(); // a no-op if it already faded out; makes sure a stuck fade-out cannot leave plates behind
 	}
 }

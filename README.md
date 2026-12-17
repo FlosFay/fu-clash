@@ -107,11 +107,19 @@ Hooks.on("fu-clash.attackAnimation", (ctx) => {
 
 It listens to the system hook `projectfu.events.attack`, which fires on the roller's client after the Accuracy / Magic Check message is rendered and carries each target's `result` (`"hit"` / `"miss"`). That is the same result the system uses for its own Hit/Miss floating text.
 
+## If a clash ever gets stuck
+
+Every clash now has a safety net: an error inside an animation step, a camera pan that never finishes, or the 25 s watchdog all stop the clash, put the real tokens back, remove the plates and let the next clash play (the console shows `fu-clash | ...` with the reason).
+
 ## If no clash plays
 
 Turn on *Log why a clash was skipped* (client setting), press F12 and attack again: the console prints `fu-clash | no clash: <reason>`, and every attack also logs which weapon type / category it read and whether it counted as melee or ranged. Usual reasons: the attack has more than one target, both tokens are friendly (disposition), the attacker token is not on the scene / not selected, or the module is switched off. An error such as `Cannot read properties of undefined (reading 'getWeaponReference')` in `weapon-rule-predicate.mjs` comes from a rule element of the system itself, not from this module.
 
-## Known limits (v0.8.0)
+## Development
+
+`node --test tests/` runs the unit tests. `npx eslint scripts` (uses `eslint.config.mjs`) catches undeclared variables, which `node --check` cannot see.
+
+## Known limits (v0.8.1)
 
 - Ranged detection reads the attack's item; attacks with no item data count as melee.
 - The system applies damage on its own timing, so the damage number can appear before the clash finishes.
